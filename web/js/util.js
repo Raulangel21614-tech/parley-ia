@@ -1,0 +1,185 @@
+// Utilidades compartidas: formato, seguridad HTML, iconos y matemáticas de Kalshi.
+
+export const esc = (v) =>
+  String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+/** Solo URLs http(s); cualquier otra cosa se descarta. */
+export const safeUrl = (u) => {
+  try { const x = new URL(u); return x.protocol === "https:" || x.protocol === "http:" ? x.href : ""; }
+  catch { return ""; }
+};
+
+export const isNum = (v) => v !== null && v !== undefined && v !== "" && Number.isFinite(Number(v));
+export const pct = (v, d = 1) => (isNum(v) ? `${(Number(v) * 100).toFixed(d)}%` : "—");
+export const cents = (v) => (isNum(v) ? `${Math.round(Number(v) * 100)}¢` : "—");
+export const money = (v, d = 2) => (isNum(v) ? `${Number(v) < 0 ? "−" : ""}$${Math.abs(Number(v)).toFixed(d)}` : "—");
+export const dec = (v, d = 2) => (isNum(v) ? Number(v).toFixed(d) : "—");
+export const signed = (v, d = 1, mult = 100, unit = "%") =>
+  isNum(v) ? `${Number(v) >= 0 ? "+" : "−"}${Math.abs(Number(v) * mult).toFixed(d)}${unit}` : "—";
+
+const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
+export const fmtDateTime = (iso) => {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (isNaN(d)) return "—";
+  return d.toLocaleString("es", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: TZ });
+};
+export const fmtTime = (iso) => (iso ? new Date(iso).toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" }) : "—");
+export const fmtDate = (iso) => (iso ? new Date(iso).toLocaleDateString("es", { day: "numeric", month: "short", year: "numeric" }) : "—");
+export const ago = (iso) => {
+  if (!iso) return "nunca";
+  const s = (Date.now() - new Date(iso).getTime()) / 1000;
+  if (s < 60) return "hace segundos";
+  if (s < 3600) return `hace ${Math.round(s / 60)} min`;
+  if (s < 86400) return `hace ${Math.round(s / 3600)} h`;
+  return `hace ${Math.round(s / 86400)} d`;
+};
+
+export const initials = (name) =>
+  String(name || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
+
+// ---------- Kalshi ----------
+const FEE_COEF = () => Number(window.APP_CONFIG?.KALSHI_FEE_COEF ?? 0.07);
+
+/** Comisión total (USD) para C contratos a precio P: ceil(coef·C·P·(1−P)) centavos. */
+export function kalshiFee(contracts, price) {
+  if (!(contracts > 0) || !(price > 0 && price < 1)) return 0;
+  return Math.ceil(FEE_COEF() * contracts * price * (1 - price) * 100 - 1e-9) / 100;
+}
+
+/** Cuántos contratos se compran con un presupuesto, incluyendo comisión. */
+export function contractsForBudget(budget, price) {
+  if (!(budget > 0) || !(price > 0 && price < 1)) return 0;
+  let c = Math.floor(budget / price);
+  while (c > 0 && c * price + kalshiFee(c, price) > budget + 1e-9) c--;
+  return c;
+}
+
+/** Simula comprar con un presupuesto: devuelve costo, comisión, retorno y ganancia. */
+export function positionFor(budget, price) {
+  const c = contractsForBudget(budget, price);
+  const cost = c * price;
+  const fee = kalshiFee(c, price);
+  return { contracts: c, cost, fee, outlay: cost + fee, grossIfWin: c * 1, netIfWin: c - cost - fee, lossIfLose: -(cost + fee) };
+}
+
+export const kalshiMarketUrl = (p) =>
+  safeUrl(p?.kalshi_url) || (p?.series_ticker ? `https://kalshi.com/markets/${encodeURIComponent(String(p.series_ticker).toLowerCase())}` : "");
+
+// ---------- Etiquetas ----------
+export const LIGHT = {
+  green: { label: "VERDE", cls: "light-green", desc: "Respaldo estadístico sólido" },
+  yellow: { label: "AMARILLO", cls: "light-yellow", desc: "Incertidumbre o información pendiente" },
+  red: { label: "ROJO", cls: "light-red", desc: "Descartada" },
+};
+export const lightBadge = (l) => {
+  const x = LIGHT[l];
+  return x ? `<span class="light ${x.cls}" title="${esc(x.desc)}">${x.label}</span>` : "";
+};
+
+export const STATUS_TXT = {
+  active: "",
+  price_moved: "El precio cambió desde la publicación. Recalculando valor.",
+  invalidated: "Selección invalidada tras nueva información. Se conserva para el historial.",
+  closed: "Mercado cerrado.",
+};
+
+export const SPORT = {
+  soccer: { name: "Fútbol", color: "#38d39f" },
+  baseball: { name: "Béisbol", color: "#ff6b5a" },
+  football: { name: "Fútbol americano", color: "#c08457" },
+  basketball: { name: "Baloncesto", color: "#ff9f1a" },
+  hockey: { name: "Hockey", color: "#6cb8ff" },
+  tennis: { name: "Tenis", color: "#d4ff3a" },
+  golf: { name: "Golf", color: "#7bd88f" },
+  mma: { name: "MMA", color: "#ff4d6d" },
+  other: { name: "Otro", color: "#a78bfa" },
+};
+export const sportOf = (s) => SPORT[s] || { ...SPORT.other, name: s || "Otro" };
+
+export const SPORT_ICON = {
+  soccer: `<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="#f4f6fa"/><path fill="#111827" d="m16 9 4.8 3.5-1.8 5.7h-6l-1.8-5.7zM16 2.2v3.6l-3.4 2.5-3.6-1.3A14 14 0 0 1 16 2.2Zm0 0a14 14 0 0 1 7 4.8l-3.6 1.3L16 5.8M3.3 12.6l2.9 1.1.9 4.3-2.4 3A14 14 0 0 1 3.3 12.6Zm25.4 0a14 14 0 0 1-1.4 8.4l-2.4-3 .9-4.3ZM9.3 27.6l1.1-3.5 4-1.4h3.2l4 1.4 1.1 3.5a14 14 0 0 1-13.4 0Z"/></svg>`,
+  baseball: `<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="#f8f5ee"/><path d="M8 5.5c3 3 4.3 6.6 4.3 10.5S11 23.5 8 26.5M24 5.5c-3 3-4.3 6.6-4.3 10.5S21 23.5 24 26.5" fill="none" stroke="#e23b3b" stroke-width="1.6" stroke-dasharray="2 1.6"/></svg>`,
+  football: `<svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="16" rx="14" ry="8.5" transform="rotate(-35 16 16)" fill="#8a4b22"/><path d="M11 21 21 11M13.3 15.7l2 2M15.2 13.8l2 2M17.1 11.9l2 2M11.4 17.6l2 2" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/><path d="M6 21.5 10.5 26M21.5 6 26 10.5" stroke="#fff" stroke-width="1.4"/></svg>`,
+  basketball: `<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="#f08a24"/><path d="M2 16h28M16 2v28M6.1 6.1c4.6 4.6 4.6 15.2 0 19.8M25.9 6.1c-4.6 4.6-4.6 15.2 0 19.8" fill="none" stroke="#2a1606" stroke-width="1.5"/></svg>`,
+  hockey: `<svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="20" rx="12" ry="5" fill="#1f2937"/><rect x="4" y="15" width="24" height="5" fill="#1f2937"/><ellipse cx="16" cy="15" rx="12" ry="5" fill="#374151"/></svg>`,
+  other: `<svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#f2c35b" d="M9 4h14v4h5v3a6 6 0 0 1-6 6h-.4A7 7 0 0 1 17 21v3h4v4H11v-4h4v-3a7 7 0 0 1-4.6-4H10a6 6 0 0 1-6-6V8h5Zm-3 6v1a4 4 0 0 0 3.4 4A7 7 0 0 1 9 13v-3Zm20 0h-3v3a7 7 0 0 1-.4 2 4 4 0 0 0 3.4-4Z"/></svg>`,
+};
+export const sportIcon = (s) => SPORT_ICON[s] || SPORT_ICON.other;
+
+/** Avatar con foto/escudo real si existe; si falla o no hay, monograma (sin inventar imágenes). */
+export function avatar(p, extra = "") {
+  const url = safeUrl(p.image_url);
+  const team = p.subject_type !== "player";
+  const ini = esc(initials(p.subject_name));
+  return `<div class="avatar ${team ? "team" : ""} ${extra}" data-ini="${ini}">${
+    url ? `<img src="${esc(url)}" alt="${esc(p.subject_name)}" loading="lazy" referrerpolicy="no-referrer" data-fallback>` : ini
+  }</div>`;
+}
+/** Sustituye imágenes rotas por el monograma. Llamar tras render. */
+export function wireImageFallbacks(root) {
+  root.querySelectorAll("img[data-fallback]").forEach((img) => {
+    img.addEventListener("error", () => {
+      const host = img.parentElement;
+      host.textContent = host.dataset.ini || "?";
+    }, { once: true });
+  });
+}
+
+export function toast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.classList.remove("show"), 2400);
+}
+
+export async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; }
+  catch {
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    let ok = false; try { ok = document.execCommand("copy"); } catch {}
+    ta.remove(); return ok;
+  }
+}
+
+export function openSheet(title, html, onMount) {
+  const root = document.getElementById("modal-root");
+  root.innerHTML = `<div class="modal-back" data-close></div>
+    <section class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+      <div class="sheet-grab"></div>
+      <div class="sheet-head"><h2>${esc(title)}</h2><button class="close-x" data-close aria-label="Cerrar">✕</button></div>
+      <div class="sheet-body">${html}</div>
+    </section>`;
+  const close = () => { root.innerHTML = ""; document.removeEventListener("keydown", onKey); };
+  const onKey = (e) => { if (e.key === "Escape") close(); };
+  root.querySelectorAll("[data-close]").forEach((el) => el.addEventListener("click", close));
+  document.addEventListener("keydown", onKey);
+  onMount?.(root.querySelector(".sheet-body"), close);
+  return close;
+}
+
+export const emptyState = (title, text, icon = "") => `
+  <div class="empty">
+    ${icon ? `<div class="empty-icon">${icon}</div>` : ""}
+    <h2>${esc(title)}</h2>
+    ${text ? `<p>${text}</p>` : ""}
+  </div>`;
+
+export const MARKET_TYPE = {
+  moneyline: "Ganador", spread: "Hándicap", total: "Total", btts: "Ambos marcan",
+  player_points: "Puntos", player_assists: "Asistencias", player_rebounds: "Rebotes", player_threes: "Triples",
+  player_rush_yds: "Yardas por tierra", player_rec_yds: "Yardas por recepción", player_receptions: "Recepciones",
+  player_pass_yds: "Yardas de pase", player_td: "Touchdown", pitcher_strikeouts: "Ponches", batter_hits: "Hits",
+  player_goals: "Goles", other: "Otro",
+};
+export const marketTypeName = (t) => MARKET_TYPE[t] || t || "—";
+
+/** "Sujeto · contrato" sin repetir el nombre cuando el título del contrato ya empieza por él. */
+export function selectionTitle(p, sep = " · ") {
+  const s = p.subject_name || p.event_name || "";
+  const t = p.market_title || "";
+  return s && !t.toLowerCase().startsWith(s.toLowerCase()) ? `${s}${sep}${t}` : t || s;
+}

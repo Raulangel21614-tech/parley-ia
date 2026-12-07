@@ -1,0 +1,132 @@
+// Acceso de solo lectura a Supabase (PostgREST). Sin SDK: fetch directo.
+// Si el backend no está configurado, las funciones lanzan NotConfigured y la UI lo muestra.
+// En modo prueba (?fixture=1) se usan datos ficticios claramente marcados.
+
+export class NotConfigured extends Error { constructor() { super("Backend no configurado"); this.code = "not_configured"; } }
+export class ApiError extends Error { constructor(msg, status) { super(msg); this.status = status; } }
+
+const cfg = () => window.APP_CONFIG || {};
+export const isConfigured = () => Boolean(cfg().SUPABASE_URL && cfg().SUPABASE_ANON_KEY);
+
+let fixtureMode = false;
+let fixtures = null;
+export async function enableFixtureMode() {
+  fixtureMode = true;
+  fixtures = await import("./fixtures.js");
+}
+export const isFixtureMode = () => fixtureMode;
+
+async function rest(path, { method = "GET", body } = {}) {
+  if (!isConfigured()) throw new NotConfigured();
+  const base = cfg().SUPABASE_URL.replace(/\/+$/, "");
+  const key = cfg().SUPABASE_ANON_KEY;
+  const headers = { apikey: key, "Content-Type": "application/json", Accept: "application/json" };
+  if (key.startsWith("eyJ")) headers.Authorization = `Bearer ${key}`; // clave anon JWT clásica; las sb_publishable_* van solo en apikey
+  let res;
+  try {
+    res = await fetch(`${base}/rest/v1/${path}`, {
+      method,
+      headers,
+      body: body ? JSON.stringify(body) : undefined,
+      cache: "no-store",
+    });
+  } catch {
+    throw new ApiError("Sin conexión con la base de datos", 0);
+  }
+  if (!res.ok) {
+    let msg = `Error ${res.status}`;
+    try { const j = await res.json(); msg = j.message || msg; } catch {}
+    throw new ApiError(msg, res.status);
+  }
+  if (res.status === 204) return null;
+  return res.json();
+}
+
+const PRED_LIST_COLS =
+  "id,created_at,kind,parlay_id,leg_index,sport,competition,event_name,event_start,subject_type,subject_name,subject_team,opponent,image_url,market_ticker,event_ticker,series_ticker,market_title,market_type,line,side,close_time,kalshi_url,price_ask,price_bid,depth_at_ask,fee_per_contract,implied_prob,model_prob,model_prob_low,model_prob_high,ev_per_contract,light,model_name,model_version,model_validated,summary,analyzed_at,current_status,updated_at,result,result_value,settled_at,profit_per_contract";
+
+export async function getSourcesStatus() {
+  if (fixtureMode) return fixtures.sources;
+  return rest("sources_status?select=*&order=source");
+}
+
+/** Último parley no-borrador con sus dos patas. */
+export async function getLatestParlay() {
+  if (fixtureMode) return fixtures.latestParlay();
+  const rows = await rest("parlays?select=*&order=created_at.desc&limit=1");
+  const parlay = rows?.[0] || null;
+  if (!parlay) return { parlay: null, legs: [] };
+  const legs = parlay.status === "no_parlay" ? [] :
+    await rest(`predictions?select=${PRED_LIST_COLS},explanation,sources,rules_text,light_reasons&parlay_id=eq.${encodeURIComponent(parlay.id)}&order=leg_index`);
+  return { parlay, legs: legs || [] };
+}
+
+export async function getPrediction(id) {
+  if (fixtureMode) return fixtures.prediction(id);
+  if (!/^[0-9a-f-]{36}$/i.test(id)) throw new ApiError("Identificador inválido", 400);
+  const [p] = await rest(`predictions?select=*&id=eq.${id}`);
+  if (!p) throw new ApiError("Predicción no encontrada", 404);
+  const updates = await rest(`prediction_updates?select=*&prediction_id=eq.${id}&order=created_at`);
+  return { ...p, updates: updates || [] };
+}
+
+export async function getLive() {
+  if (fixtureMode) return fixtures.live;
+  const since = new Date(Date.now() - 6 * 3600 * 1000).toISOString();
+  return rest(`predictions?select=${PRED_LIST_COLS}&kind=eq.live&created_at=gte.${since}&order=created_at.desc&limit=50`);
+}
+
+/** Candidatos de la última ejecución del analizador. */
+export async function getLatestCandidates() {
+  if (fixtureMode) return fixtures.candidates;
+  const last = await rest("candidates?select=run_id,run_at&order=run_at.desc&limit=1");
+  if (!last?.length) return { run_at: null, rows: [] };
+  const run = encodeURIComponent(last[0].run_id);
+  const rows = await rest(`candidates?select=*&run_id=eq.${run}&order=ev_per_contract.desc.nullslast&limit=500`);
+  // Recuento completo (Supabase devuelve como máximo 1000 filas por petición): solo la columna del semáforo
+  const lights = await restAll(`candidates?select=light&run_id=eq.${run}&order=id`);
+  const counts = { green: 0, yellow: 0, red: 0 };
+  lights.forEach((r) => { if (counts[r.light] != null) counts[r.light]++; });
+  return { run_at: last[0].run_at, rows: rows || [], total: lights.length, counts };
+}
+
+async function restAll(path, page = 1000, max = 20000) {
+  let out = [];
+  for (let off = 0; off < max; off += page) {
+    const batch = (await rest(`${path}&limit=${page}&offset=${off}`)) || [];
+    out = out.concat(batch);
+    if (batch.length < page) break;
+  }
+  return out;
+}
+
+/** Predicciones liquidadas (con resultado). */
+export async function getSettled({ kinds = ["parlay_leg"], limit = 1000 } = {}) {
+  if (fixtureMode) return fixtures.settled.filter((p) => kinds.includes(p.kind));
+  const k = kinds.map(encodeURIComponent).join(",");
+  return rest(`predictions?select=${PRED_LIST_COLS}&kind=in.(${k})&result=not.is.null&order=settled_at.desc&limit=${limit}`);
+}
+
+export async function getParlaysHistory(limit = 400) {
+  if (fixtureMode) return fixtures.parlayHistory;
+  return rest(`parlays?select=id,created_at,target_date,status,combined_decimal,joint_prob&order=created_at.desc&limit=${limit}`);
+}
+
+export async function getModelMetrics() {
+  if (fixtureMode) return fixtures.metrics;
+  return rest("model_metrics?select=*&order=evaluated_at.desc&limit=200");
+}
+
+export async function getSettings() {
+  if (fixtureMode) return fixtures.settings;
+  const rows = await rest("settings?select=key,value");
+  return Object.fromEntries((rows || []).map((r) => [r.key, r.value]));
+}
+
+export async function pushSubscribe(sub) {
+  const j = sub.toJSON();
+  return rest("rpc/push_subscribe", { method: "POST", body: { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth } });
+}
+export async function pushUnsubscribe(endpoint) {
+  return rest("rpc/push_unsubscribe", { method: "POST", body: { p_endpoint: endpoint } });
+}

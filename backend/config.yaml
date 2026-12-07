@@ -1,0 +1,70 @@
+# Configuración del backend. Cambiar aquí queda registrado en el historial de Git.
+# Se sincroniza con la tabla `settings` de Supabase en cada ejecución.
+
+light_thresholds:
+  green_min_ev: 0.03          # valor esperado mínimo por contrato (USD) para VERDE
+  yellow_min_ev: 0.01         # mínimo para AMARILLO; por debajo -> ROJO
+  min_depth_contracts: 50     # contratos disponibles al precio de compra
+  max_spread: 0.06            # ask - bid máximo
+  max_unvalidated_gap: 0.12   # modelo sin validar: si difiere más de 12 puntos del mercado -> ROJO (probable error del modelo)
+  require_validated_model_for_green: true
+
+parlay_rules:
+  target_decimal: 2.0
+  min_decimal: 1.7
+  max_decimal: 2.6
+  publish_hours_before: 2     # publicar ~2 h antes del primer evento elegido
+
+kalshi:
+  base_url: https://api.elections.kalshi.com/trade-api/v2
+  fee_coef: 0.07              # comisión taker: ceil(coef * multiplicador * C * P * (1-P)) centavos
+  horizon_hours: 48           # solo mercados de eventos en las próximas 48 h
+  requests_per_second: 8      # muy por debajo del límite público
+
+# Series de Kalshi soportadas: solo aquellas para las que hay datos deportivos gratuitos.
+# El resto se registra en kalshi_series_coverage como "no soportada" (transparencia).
+# league -> fuente de datos en leagues.py
+series:
+  # NBA (ESPN; Kalshi liquida estadísticas de jugador con ESPN)
+  KXNBAGAME:   {league: nba, market_type: moneyline}
+  KXNBASPREAD: {league: nba, market_type: spread}
+  KXNBATOTAL:  {league: nba, market_type: total}
+  KXNBAPTS:    {league: nba, market_type: player_points, stat_key: pts}
+  KXNBAREB:    {league: nba, market_type: player_rebounds, stat_key: reb}
+  KXNBAAST:    {league: nba, market_type: player_assists, stat_key: ast}
+  KXNBA3PT:    {league: nba, market_type: player_threes, stat_key: 3pm}
+  # NFL
+  KXNFLGAME:    {league: nfl, market_type: moneyline}
+  KXNFLSPREAD:  {league: nfl, market_type: spread}
+  KXNFLTOTAL:   {league: nfl, market_type: total}
+  KXNFLPASSYDS: {league: nfl, market_type: player_pass_yds, stat_key: pass_yds}
+  KXNFLRECYDS:  {league: nfl, market_type: player_rec_yds, stat_key: rec_yds}
+  KXNFLREC:     {league: nfl, market_type: player_receptions, stat_key: rec}
+  KXNFLANYTD:   {league: nfl, market_type: player_td, stat_key: td}
+  # MLB (MLB Stats API)
+  KXMLBGAME:   {league: mlb, market_type: moneyline}
+  KXMLBSPREAD: {league: mlb, market_type: spread}
+  KXMLBTOTAL:  {league: mlb, market_type: total}
+  KXMLBKS:     {league: mlb, market_type: pitcher_strikeouts, stat_key: so}
+  KXMLBHIT:    {league: mlb, market_type: batter_hits, stat_key: h}
+  # NHL
+  KXNHLGAME:   {league: nhl, market_type: moneyline}
+  KXNHLSPREAD: {league: nhl, market_type: spread}
+  KXNHLTOTAL:  {league: nhl, market_type: total}
+  # Fútbol
+  KXEPLGAME:        {league: epl, market_type: moneyline}
+  KXEPLTOTAL:       {league: epl, market_type: total}
+  KXEPLBTTS:        {league: epl, market_type: btts}
+  KXEPLSPREAD:      {league: epl, market_type: spread}
+  KXLALIGAGAME:     {league: laliga, market_type: moneyline}
+  KXLALIGATOTAL:    {league: laliga, market_type: total}
+  KXSERIEAGAME:     {league: seriea, market_type: moneyline}
+  KXBUNDESLIGAGAME: {league: bundesliga, market_type: moneyline}
+  KXLIGUE1GAME:     {league: ligue1, market_type: moneyline}
+  KXUCLGAME:        {league: ucl, market_type: moneyline}
+  KXUCLTOTAL:       {league: ucl, market_type: total}
+  KXMLSGAME:        {league: mls, market_type: moneyline}
+  KXLIGAMXGAME:     {league: ligamx, market_type: moneyline}
+
+# Recolección de estadísticas: cuántos días hacia atrás cubrir en el backfill inicial.
+backfill_days: 400

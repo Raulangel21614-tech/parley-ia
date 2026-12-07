@@ -1,0 +1,38 @@
+name: Carga histórica
+
+on:
+  schedule:
+    - cron: "30 9 * * *"     # una vez al día, fuera de las horas de partidos en América
+  workflow_dispatch:
+    inputs:
+      budget:
+        description: "Segundos máximos"
+        default: "1500"
+
+concurrency:
+  group: backfill
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: pip install -r requirements.txt
+      - env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          BUDGET: ${{ github.event.inputs.budget || '1500' }}
+        run: python -m parley.cli backfill --budget "$BUDGET"

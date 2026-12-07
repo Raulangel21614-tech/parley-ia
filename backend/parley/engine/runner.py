@@ -1,0 +1,259 @@
+"""Ejecución del motor en cada ciclo (producción): carga datos, analiza, publica parley y oportunidades en vivo."""
+from __future__ import annotations
+
+import logging
+import uuid
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+from .. import db, kalshi
+from ..settings import config
+from . import parlay as parlay_sel
+from .analyze import analyze
+from .valuation import Evaluation
+
+log = logging.getLogger(__name__)
+ET = ZoneInfo("America/New_York")
+SPORT_NAME = {"basketball": "Baloncesto", "football": "Fútbol americano", "baseball": "Béisbol", "hockey": "Hockey", "soccer": "Fútbol"}
+LEAGUE_LABEL = {"nba": "NBA", "nfl": "NFL", "mlb": "MLB", "nhl": "NHL", "epl": "Premier League", "laliga": "LaLiga",
+                "seriea": "Serie A", "bundesliga": "Bundesliga", "ligue1": "Ligue 1", "ucl": "Champions League",
+                "mls": "MLS", "ligamx": "Liga MX"}
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _in(values) -> str:
+    return "(" + ",".join(f'"{v}"' for v in values) + ")"
+
+
+# ---------------------------------------------------------------- carga
+def load_bundle(now: datetime) -> dict:
+    fresh = (now - timedelta(minutes=40)).isoformat()
+    markets = db.select("kalshi_markets", {"matched_event_id": "not.is.null", "updated_at": f"gte.{fresh}",
+                                           "status": "in.(active,open)"})
+    if not markets:
+        return {"markets": [], "events": {}, "teams": {}, "games": {}, "players": {}, "player_rows": [], "injuries": []}
+    ev_ids = sorted({m["matched_event_id"] for m in markets})
+    events = {}
+    for i in range(0, len(ev_ids), 150):
+        for e in db.select("sport_events", {"id": f"in.{_in(ev_ids[i:i+150])}"}):
+            events[e["id"]] = e
+    leagues = sorted({m["league"] for m in markets})
+    since = (now - timedelta(days=420)).isoformat()
+    games = {lg: db.select("sport_events", {"league": f"eq.{lg}", "status": "eq.final", "start_time": f"gte.{since}",
+                                            "select": "id,start_time,home_team_id,away_team_id,home_score,away_score,status,neutral_site"})
+             for lg in leagues}
+    teams = {t["id"]: t for t in db.select("teams", {"league": f"in.{_in(leagues)}"})}
+    pids = sorted({m["matched_player_id"] for m in markets if m.get("matched_player_id")})
+    player_rows, players = [], {}
+    if pids:
+        psince = (now - timedelta(days=400)).isoformat()
+        for i in range(0, len(pids), 100):
+            player_rows += db.select("player_game_stats", {"player_id": f"in.{_in(pids[i:i+100])}", "game_time": f"gte.{psince}"})
+        prop_leagues = sorted({m["league"] for m in markets if m.get("matched_player_id")})
+        lsince = (now - timedelta(days=90)).isoformat()
+        seen = {(r["event_id"], r["player_id"]) for r in player_rows}
+        for r in db.select("player_game_stats", {"league": f"in.{_in(prop_leagues)}", "game_time": f"gte.{lsince}"}):
+            if (r["event_id"], r["player_id"]) not in seen:
+                player_rows.append(r)
+        for i in range(0, len(pids), 150):
+            for p in db.select("players", {"id": f"in.{_in(pids[i:i+150])}"}):
+                players[p["id"]] = p
+    injuries = db.select("injuries_current", {"league": f"in.{_in(leagues)}"})
+    return {"markets": markets, "events": events, "teams": teams, "games": games, "players": players,
+            "player_rows": player_rows, "injuries": injuries}
+
+
+def load_calibrations() -> dict:
+    """Última evaluación por liga:tipo. Solo cuenta como validado lo que pasó la validación contra el mercado."""
+    out = {}
+    for r in db.select("model_metrics", {"method": "eq.walk_forward_vs_market", "order": "evaluated_at.desc"}, limit=500):
+        key = f"{r['sport']}:{r['market_type']}"
+        if key in out:
+            continue
+        cal = (r.get("calibration") or {}).get("stack") or {}
+        out[key] = {**cal, "validated": bool(r["validated"]), "n": r["n"]}
+    return out
+
+
+# ---------------------------------------------------------------- escritura
+def _candidate_rows(run_id: str, evals: list[Evaluation], events: dict) -> list[dict]:
+    rows = []
+    for e in evals:
+        m = e.market
+        ev = events.get(m["matched_event_id"], {})
+        rows.append({"run_id": run_id, "sport": m["sport"], "competition": LEAGUE_LABEL.get(m["league"], m["league"]),
+                     "event_name": m.get("event_title"), "event_start": ev.get("start_time"),
+                     "subject_name": m.get("subject_name"), "market_ticker": m["ticker"], "market_title": m["title"],
+                     "market_type": m["market_type"], "line": m.get("floor_strike"), "side": e.side, "price_ask": e.ask,
+                     "depth_at_ask": e.depth, "model_prob": round(e.p_final, 5), "ev_per_contract": None if e.ev is None else round(e.ev, 4),
+                     "light": e.light, "reject_reason": "; ".join(e.reasons) if e.light != "green" else None,
+                     "model_validated": e.validated})
+    return rows
+
+
+def _subject(e: Evaluation, bundle: dict) -> tuple[str, str, str | None, str | None, str | None]:
+    """(tipo, nombre, equipo, rival, imagen)"""
+    m, ev, teams = e.market, bundle["events"][e.market["matched_event_id"]], bundle["teams"]
+    home, away = ev["home_team_id"], ev["away_team_id"]
+    tname = lambda t: (teams.get(t) or {}).get("display_name") or t
+    if m.get("matched_player_id"):
+        p = bundle["players"].get(m["matched_player_id"], {})
+        team = p.get("team_id")
+        opp = away if team == home else home
+        return "player", p.get("name") or m.get("subject_name"), tname(team), tname(opp), p.get("headshot_url")
+    if m.get("matched_team_id"):
+        t = m["matched_team_id"]
+        opp = away if t == home else home
+        return "team", tname(t), None, tname(opp), (teams.get(t) or {}).get("logo_url")
+    return "game", f"{tname(away)} @ {tname(home)}", None, None, None
+
+
+def _prediction_row(e: Evaluation, bundle: dict, kind: str, parlay_id=None, leg=None, quote=None) -> dict:
+    m = e.market
+    ev = bundle["events"][m["matched_event_id"]]
+    stype, sname, steam, opp, img = _subject(e, bundle)
+    ask = quote["avg_price"] if quote and quote.get("avg_price") else e.ask
+    fee = quote["fee"] / quote["filled"] if quote and quote.get("filled") else e.fee
+    p = e.p_final
+    srcs = [{"name": "Kalshi API (contrato y precio)", "url": f"https://kalshi.com/markets/{m['series_ticker'].lower()}", "fetched_at": m.get("updated_at")},
+            {"name": "MLB Stats API" if m["league"] == "mlb" else "ESPN (resultados, estadísticas, lesiones)",
+             "url": "https://statsapi.mlb.com" if m["league"] == "mlb" else "https://www.espn.com", "fetched_at": ev.get("updated_at")}]
+    return {
+        "kind": kind, "parlay_id": parlay_id, "leg_index": leg, "sport": m["sport"],
+        "competition": LEAGUE_LABEL.get(m["league"], m["league"]), "event_name": m.get("event_title") or "",
+        "event_start": ev.get("start_time"), "subject_type": stype, "subject_name": sname or "—", "subject_team": steam,
+        "opponent": opp, "image_url": img, "image_source": "ESPN/MLB" if img else None,
+        "market_ticker": m["ticker"], "event_ticker": m["event_ticker"], "series_ticker": m["series_ticker"],
+        "market_title": m["title"], "market_type": m["market_type"], "line": m.get("floor_strike"), "side": e.side,
+        "rules_text": m.get("rules_primary"), "close_time": m.get("close_time"),
+        "kalshi_url": f"https://kalshi.com/markets/{m['series_ticker'].lower()}",
+        "price_ask": round(ask, 4), "price_bid": e.bid, "depth_at_ask": e.depth, "fee_per_contract": round(fee, 4),
+        "implied_prob": round(ask, 4), "model_prob": round(p, 5), "model_prob_low": round(e.p_low, 5),
+        "model_prob_high": round(e.p_high, 5), "ev_per_contract": round(p - ask - fee, 4), "light": e.light,
+        "light_reasons": {"passed": e.passed, "failed": e.reasons}, "model_name": e.model_name,
+        "model_version": e.model_version, "model_validated": e.validated, "summary": e.summary,
+        "explanation": e.explanation, "sources": srcs, "analyzed_at": _now().isoformat(),
+    }
+
+
+def _verify_executable(e: Evaluation, th: dict, contracts: int = 100) -> tuple[bool, dict | None, str]:
+    """Antes de publicar: el contrato sigue abierto y el libro real mantiene el valor."""
+    try:
+        mk = kalshi.market(e.market["ticker"])
+        if mk.get("status") not in ("active", "open"):
+            return False, None, f"contrato no disponible (estado {mk.get('status')})"
+        book = kalshi.orderbook(e.market["ticker"])
+    except Exception as ex:
+        return False, None, f"no se pudo verificar el libro: {ex}"
+    q = kalshi.execution_quote(book, e.side, contracts, float(e.market.get("fee_multiplier") or 1))
+    if not q["filled"]:
+        return False, q, "sin contratos disponibles"
+    ev = e.p_final - q["avg_price"] - q["fee"] / q["filled"]
+    if ev < th["green_min_ev"]:
+        return False, q, f"con el precio real del libro el valor baja a {ev*100:+.1f}¢"
+    return True, q, "ok"
+
+
+def _daily_row(target: str, message: str, n: int) -> None:
+    rows = db.select("parlays", {"target_date": f"eq.{target}", "status": "eq.no_parlay"}, limit=1)
+    vals = {"analyzed_at": _now().isoformat(), "updated_at": _now().isoformat(), "message": message, "candidates_count": n}
+    if rows:
+        db.update("parlays", {"id": f"eq.{rows[0]['id']}"}, vals)
+    else:
+        db.insert("parlays", [{"target_date": target, "status": "no_parlay", **vals}])
+
+
+def run_parlay(evals: list[Evaluation], bundle: dict, now: datetime) -> str:
+    cfg = config()
+    rules, th = cfg["parlay_rules"], cfg["light_thresholds"]
+    today_et = now.astimezone(ET).date()
+    target = today_et.isoformat()
+    if db.select("parlays", {"target_date": f"eq.{target}", "status": "eq.published"}, limit=1):
+        return "parley de hoy ya publicado"
+    day_end = datetime.combine(today_et + timedelta(days=1), datetime.min.time(), ET).replace(hour=6)
+    pool = [e for e in evals
+            if now + timedelta(minutes=80) < datetime.fromisoformat(bundle["events"][e.market["matched_event_id"]]["start_time"].replace("Z", "+00:00")) < day_end]
+    best, alternatives = parlay_sel.select(pool, rules)
+    greens = sum(1 for e in pool if e.light == "green")
+    if not best:
+        _daily_row(target, f"{len(pool)} contratos de hoy evaluados; {greens} cumplen todos los criterios VERDES. "
+                           "Se necesitan dos compatibles con valor conjunto positivo.", len(pool))
+        return f"sin parley: {greens} verdes de {len(pool)}"
+    starts = [datetime.fromisoformat(bundle["events"][x.market["matched_event_id"]]["start_time"].replace("Z", "+00:00")) for x in (best.a, best.b)]
+    first = min(starts)
+    hours_left = (first - now).total_seconds() / 3600
+    if hours_left > rules["publish_hours_before"] + 0.3:
+        _daily_row(target, f"Hay una combinación candidata. Se verificará y publicará unas {rules['publish_hours_before']} h antes "
+                           f"del primer partido ({first.astimezone(ET):%H:%M} ET), con datos actualizados.", len(pool))
+        return f"candidato en espera ({hours_left:.1f} h para el primer partido)"
+    quotes = []
+    for leg in (best.a, best.b):
+        ok, q, why = _verify_executable(leg, th)
+        if not ok:
+            _daily_row(target, f"La mejor combinación no superó la verificación final: {why}. Se sigue analizando.", len(pool))
+            return f"verificación fallida: {why}"
+        quotes.append(q)
+    decimal = 1 / (quotes[0]["avg_price"] * quotes[1]["avg_price"])
+    reasoning = {
+        "why_combination": (f"Las dos patas cumplen todos los criterios VERDES y su combinación tiene un valor conjunto "
+                            f"estimado de {best.joint_ev*100:+.1f}% con cuota ilustrativa {decimal:.2f} (objetivo {rules['target_decimal']})."),
+        "joint_explanation": best.note,
+        "uncertainty": f"Probabilidad conjunta {best.joint*100:.0f}% (intervalo aprox. {best.joint_low*100:.0f}–{best.joint_high*100:.0f}%)",
+        "alternatives": alternatives,
+        "excluded_summary": {"evaluated": len(evals), "green": sum(e.light == "green" for e in evals),
+                             "yellow": sum(e.light == "yellow" for e in evals), "red": sum(e.light == "red" for e in evals)},
+    }
+    [prow] = db.insert("parlays", [{
+        "target_date": target, "status": "published", "combined_decimal": round(decimal, 4),
+        "joint_prob": round(best.joint, 5), "joint_prob_low": round(best.joint_low, 5), "joint_prob_high": round(best.joint_high, 5),
+        "joint_method": best.method, "correlation": None if best.correlation is None else round(best.correlation, 4),
+        "correlation_note": best.note, "candidates_count": len(evals), "reasoning": reasoning,
+    }], returning=True)
+    db.insert("predictions", [_prediction_row(best.a, bundle, "parlay_leg", prow["id"], 0, quotes[0]),
+                              _prediction_row(best.b, bundle, "parlay_leg", prow["id"], 1, quotes[1])])
+    try:
+        from ..push import send_all
+        send_all("Parley de hoy listo", f"{best.a.market['title']} + {best.b.market['title']} · cuota ilustrativa {decimal:.2f}")
+    except Exception as ex:
+        log.warning("Push no enviado: %s", ex)
+    return f"PARLEY PUBLICADO (cuota {decimal:.2f})"
+
+
+def run_live(bundle: dict, th: dict, cals: dict, now: datetime) -> str:
+    evals = analyze(bundle, now, th, cals, mode="live")
+    keep = [e for e in evals if e.light in ("green", "yellow") and e.ev is not None and e.ev >= th["yellow_min_ev"]]
+    recent = db.select("predictions", {"kind": "eq.live", "current_status": "eq.active", "result": "is.null",
+                                       "select": "id,market_ticker,created_at"})
+    active = {r["market_ticker"]: r for r in recent}
+    keep_tickers = {e.market["ticker"] for e in keep}
+    for t, r in active.items():  # oportunidades que ya no se confirman
+        if t not in keep_tickers:
+            db.update("predictions", {"id": f"eq.{r['id']}"}, {"current_status": "invalidated", "updated_at": now.isoformat()})
+            db.insert("prediction_updates", [{"prediction_id": r["id"], "field": "current_status", "old_value": "active",
+                                              "new_value": "invalidated", "reason": "La oportunidad en vivo dejó de cumplir los criterios"}])
+    new = [_prediction_row(e, bundle, "live") for e in keep if e.market["ticker"] not in active]
+    db.insert("predictions", new)
+    return f"{len(new)} nuevas en vivo, {len(keep)} vigentes"
+
+
+def run_cycle() -> str:
+    now = _now()
+    cfg = config()
+    th = cfg["light_thresholds"]
+    bundle = load_bundle(now)
+    if not bundle["markets"]:
+        return "sin contratos vinculados con precio reciente"
+    cals = load_calibrations()
+    evals = analyze(bundle, now, th, cals, mode="pregame")
+    run_id = str(uuid.uuid4())
+    db.insert("candidates", _candidate_rows(run_id, evals, bundle["events"]))
+    msg_p = run_parlay(evals, bundle, now)
+    msg_l = run_live(bundle, th, cals, now)
+    g = sum(e.light == "green" for e in evals)
+    y = sum(e.light == "yellow" for e in evals)
+    validated = sorted(k for k, v in cals.items() if v.get("validated"))
+    return (f"{len(evals)} contratos analizados ({g} verdes, {y} amarillos) · {msg_p} · en vivo: {msg_l} · "
+            f"modelos validados: {', '.join(validated) if validated else 'ninguno todavía'}")

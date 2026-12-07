@@ -1,0 +1,183 @@
+"""Pruebas del motor estadístico con datos sintéticos de verdad conocida (sin red)."""
+from datetime import datetime, timedelta, timezone
+
+import numpy as np
+import pytest
+
+from parley.engine import parlay, player_model, team_model
+from parley.engine.common import rng, strike_prob
+from parley.engine.valuation import Evaluation, evaluate, team_indicator
+from parley.engine.validation import evaluate_cases
+
+NOW = datetime(2026, 12, 7, tzinfo=timezone.utc)
+TH = {"green_min_ev": 0.03, "yellow_min_ev": 0.01, "min_depth_contracts": 50, "max_spread": 0.06,
+      "require_validated_model_for_green": True}
+
+
+def synth_games(kind="normal", n_days=150, seed=1):
+    """Liga sintética: el equipo T0 es claramente el mejor y T7 el peor."""
+    r = np.random.default_rng(seed)
+    teams = [f"T{i}" for i in range(8)]
+    strength = np.linspace(6, -6, 8) if kind == "normal" else np.linspace(0.35, -0.35, 8)
+    games = []
+    for d in range(n_days):
+        order = r.permutation(8)
+        for k in range(0, 8, 2):
+            h, a = order[k], order[k + 1]
+            if kind == "normal":
+                hs = 110 + 2 + strength[h] - strength[a] / 2 + r.normal(0, 11)
+                as_ = 110 + strength[a] - strength[h] / 2 + r.normal(0, 11)
+            else:
+                hs = r.poisson(np.exp(np.log(1.4) + 0.1 + strength[h] - strength[a]))
+                as_ = r.poisson(np.exp(np.log(1.4) + strength[a] - strength[h]))
+            games.append({"id": f"g{d}_{k}", "start_time": (NOW - timedelta(days=n_days - d)).isoformat(), "status": "final",
+                          "home_team_id": teams[h], "away_team_id": teams[a], "home_score": round(hs), "away_score": round(as_)})
+    return games
+
+
+def test_team_model_normal_recovers_order():
+    m = team_model.fit("nba", synth_games("normal"), NOW)
+    net = {t: m.off[i] + m.deff[i] for i, t in enumerate(m.teams)}
+    assert net["T0"] > net["T3"] > net["T7"]
+    assert m.home > 0
+    hs, as_ = m.simulate("T0", "T7", 20000, rng())
+    assert np.mean(hs > as_) > 0.75
+    assert not np.any(hs == as_)  # la prórroga resuelve todos los empates
+
+
+def test_no_future_leakage():
+    games = synth_games("normal")
+    cut = NOW - timedelta(days=60)
+    m = team_model.fit("nba", games, cut)
+    assert m.n_games == sum(1 for g in games if datetime.fromisoformat(g["start_time"]) < cut - timedelta(hours=2))
+
+
+def test_team_model_poisson_and_btts():
+    m = team_model.fit("epl", synth_games("poisson", 200), NOW)
+    hs, as_ = m.simulate("T0", "T7", 20000, rng())
+    assert np.mean(hs > as_) > np.mean(hs < as_)
+    assert 0 < np.mean(hs == as_) < 0.4  # en fútbol el empate existe
+    mk = {"market_type": "btts"}
+    assert 0 < team_indicator(mk, "T0", hs, as_).mean() < 1
+
+
+def test_team_indicator_spread_and_total():
+    hs, as_ = np.array([100., 90, 80]), np.array([90., 95, 80])
+    spread = {"market_type": "spread", "matched_team_id": "H", "strike_type": "greater", "floor_strike": 5.5}
+    assert list(team_indicator(spread, "H", hs, as_)) == [True, False, False]
+    total = {"market_type": "total", "strike_type": "greater", "floor_strike": 180.5}
+    assert list(team_indicator(total, "H", hs, as_)) == [True, True, False]
+    assert strike_prob(np.array([1, 2, 3, 4]), "between", 2, 3) == 0.5
+
+
+def market(**kw):
+    base = {"ticker": "T-1", "event_ticker": "E-1", "market_type": "total", "title": "x", "yes_bid": 0.48, "yes_ask": 0.50,
+            "no_bid": 0.50, "no_ask": 0.52, "yes_ask_size": 500, "no_ask_size": 500, "fee_multiplier": 1,
+            "matched_event_id": "ev1", "event_title": "A vs B"}
+    base.update(kw)
+    return base
+
+
+def test_light_rules():
+    # Valor alto pero modelo no validado -> como mucho AMARILLO
+    e = evaluate(market(), 0.60, 20000, TH, validated=False, cal=None, issues=[], pending=[])
+    assert e.side == "yes" and e.light == "yellow" and e.ev == pytest.approx(0.60 - 0.50 - 0.02, abs=0.005)
+    # Validado y sin problemas -> VERDE
+    e = evaluate(market(), 0.60, 20000, TH, validated=True, cal={"a": 0, "b": 1, "c": 0}, issues=[], pending=[])
+    assert e.light == "green"
+    # Sin valor -> ROJO
+    e = evaluate(market(), 0.505, 20000, TH, validated=True, cal=None, issues=[], pending=[])
+    assert e.light == "red"
+    # Baja confirmada del jugador -> ROJO aunque haya valor
+    e = evaluate(market(), 0.70, 20000, TH, validated=True, cal=None, issues=["BAJA: X figura como Out"], pending=[])
+    assert e.light == "red"
+    # Elige el lado NO cuando el valor está ahí
+    e = evaluate(market(), 0.30, 20000, TH, validated=False, cal=None, issues=[], pending=[])
+    assert e.side == "no"
+    # Sin liquidez suficiente -> no VERDE
+    e = evaluate(market(yes_ask_size=20), 0.60, 20000, TH, validated=True, cal=None, issues=[], pending=[])
+    assert e.light != "green"
+
+
+def test_unvalidated_large_gap_is_red():
+    th = {**TH, "max_unvalidated_gap": 0.12}
+    # mercado en 49¢ (mid), modelo sin validar dice 87% -> discrepancia de 38 puntos: probable error del modelo
+    e = evaluate(market(), 0.87, 20000, th, validated=False, cal=None, issues=[], pending=[])
+    assert e.light == "red" and any("posible error del modelo" in r for r in e.reasons)
+    # discrepancia moderada (8 puntos) -> sigue en AMARILLO
+    e = evaluate(market(), 0.57, 20000, th, validated=False, cal=None, issues=[], pending=[])
+    assert e.light == "yellow"
+    # con modelo validado el límite no se aplica
+    e = evaluate(market(), 0.87, 20000, th, validated=True, cal=None, issues=[], pending=[])
+    assert e.light == "green"
+
+
+def _ev(ticker, event, ask, p, sim_key=None, ind=None):
+    m = market(ticker=ticker, event_ticker=f"K-{event}", matched_event_id=event, yes_ask=ask, title=ticker)
+    return Evaluation(market=m, side="yes", p_model_raw=p, p_final=p, p_low=p - 0.05, p_high=p + 0.05, ask=ask, bid=ask - 0.02,
+                      depth=500, fee=0.02, ev=p - ask - 0.02, light="green", sim_key=sim_key, indicator=ind)
+
+
+RULES = {"target_decimal": 2.0, "min_decimal": 1.7, "max_decimal": 2.6}
+
+
+def test_parlay_independent_events():
+    best, _ = parlay.select([_ev("A", "e1", 0.70, 0.78), _ev("B", "e2", 0.70, 0.77)], RULES)
+    assert best and best.method == "independent_different_events"
+    assert best.joint == pytest.approx(0.78 * 0.77)
+    assert best.decimal == pytest.approx(1 / 0.49)
+
+
+def test_parlay_same_event_uses_joint_simulation():
+    r = np.random.default_rng(0)
+    x = r.random(20000)
+    ia, ib = x < 0.78, x < 0.77          # muy correlacionadas
+    best, _ = parlay.select([_ev("A", "e1", 0.70, 0.78, "e1", ia), _ev("B", "e1", 0.70, 0.77, "e1", ib)], RULES)
+    assert best.method == "joint_simulation"
+    assert best.joint > 0.78 * 0.77 + 0.1   # no se multiplica como si fueran independientes
+    assert best.correlation > 0.8
+
+
+def test_parlay_same_event_different_models_rejected():
+    a = _ev("A", "e1", 0.70, 0.78, "e1", np.ones(10, bool))
+    b = _ev("B", "e1", 0.70, 0.78, "player:p:e1", np.ones(10, bool))
+    best, alts = parlay.select([a, b], RULES)
+    assert best is None
+    assert any("correlación no estimable" in x["reason_rejected"] for x in alts)
+
+
+def test_parlay_requires_two_greens():
+    a = _ev("A", "e1", 0.70, 0.78)
+    b = _ev("B", "e2", 0.70, 0.78)
+    b.light = "yellow"
+    assert parlay.select([a, b], RULES)[0] is None
+
+
+def test_player_model_projection():
+    rows = []
+    r = np.random.default_rng(3)
+    for i in range(30):
+        mins = r.normal(34, 1.5)
+        rows.append({"player_id": "p1", "event_id": f"e{i}", "team_id": "T", "opponent_id": "O", "league": "nba",
+                     "game_time": (NOW - timedelta(days=60 - 2 * i)).isoformat(), "minutes": mins, "did_not_play": False,
+                     "is_home": i % 2 == 0, "stats": {"pts": float(r.poisson(0.75 * mins))}})
+    proj = player_model.project("nba", "p1", "pts", rows, {}, "O", NOW, rng(), 20000, 30.0, line=24.5)
+    assert 23 < proj.mean < 28
+    assert 0.3 < proj.prob_over(24.5) < 0.7
+    assert proj.summary["last10"]["n"] == 10 and proj.minutes_cv < 0.1
+    assert not proj.issues
+
+
+def test_validation_detects_information():
+    r = np.random.default_rng(5)
+    truth = r.uniform(0.2, 0.8, 600)
+    y = (r.random(600) < truth).astype(int)
+    market_noisy = np.clip(truth + r.normal(0, 0.12, 600), 0.03, 0.97)
+    informative = [{"t": f"2026-10-{1 + i // 30:02d}T{i % 24:02d}", "p_model": float(np.clip(truth[i] + r.normal(0, 0.03), 0.02, 0.98)),
+                    "mid": float(market_noisy[i]), "bid": float(market_noisy[i] - 0.01), "ask": float(market_noisy[i] + 0.01),
+                    "y": int(y[i]), "fee_mult": 1.0} for i in range(600)]
+    res = evaluate_cases(informative, 0.03)
+    assert res["validated"] and res["stack"]["b"] > 0
+    useless = [dict(c, p_model=float(r.uniform(0.2, 0.8))) for c in informative]
+    res2 = evaluate_cases(useless, 0.03)
+    assert not res2["validated"]

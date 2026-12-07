@@ -1,0 +1,137 @@
+import { getPrediction } from "../api.js";
+import {
+  esc, pct, cents, dec, signed, fmtDateTime, avatar, wireImageFallbacks, lightBadge, sportOf, sportIcon, STATUS_TXT,
+  safeUrl, marketTypeName, kalshiMarketUrl, isNum,
+} from "../util.js";
+
+const CERT = { confirmed: "Confirmado", probable: "Probable", unknown: "Desconocido" };
+const none = `<p class="faint" style="margin:0">Sin datos disponibles.</p>`;
+
+function spark(form) {
+  const vals = form?.last5?.values;
+  const line = Number(form?.line);
+  if (!vals?.length || !isNum(line)) return "";
+  const max = Math.max(...vals, line) * 1.15 || 1;
+  return `<div class="spark">
+    <div class="line" style="bottom:${(line / max) * 100}%"><span>Línea ${esc(line)}</span></div>
+    ${vals.map((v) => `<div class="bar ${v > line ? "hit" : "miss"}" style="height:${(v / max) * 100}%"><b>${esc(v)}</b></div>`).join("")}
+  </div><div class="faint" style="font-size:11px">Últimos ${vals.length} partidos (más antiguo → más reciente)</div>`;
+}
+
+const hitCell = (label, s) =>
+  `<div><div class="k">${label}</div><div class="v">${s && isNum(s.n) && s.n > 0 ? `${s.hits}/${s.n}` : "—"}</div><div class="s">${s && isNum(s.avg) ? `prom. ${dec(s.avg, 1)}` : ""}</div></div>`;
+
+export async function renderDetail(el, id, alive) {
+  const p = await getPrediction(id);
+  if (!alive()) return;
+  const x = p.explanation || {};
+  const f = x.form || {};
+  const sp = sportOf(p.sport);
+  const flag = STATUS_TXT[p.current_status];
+  const lo = Number(p.model_prob_low), hi = Number(p.model_prob_high);
+
+  el.innerHTML = `
+    <a class="back" href="#/parlay" id="back">‹ Volver</a>
+    <div class="detail-hero" style="--leg-color:${sp.color}">
+      ${avatar(p)}
+      <div>
+        <div class="leg-sport">${sportIcon(p.sport)} ${esc(sp.name)} · ${esc(p.competition)}</div>
+        <h1 style="font-size:24px;margin-top:4px">${esc(p.subject_name)}</h1>
+        <div class="muted" style="font-size:13px">${p.subject_team ? esc(p.subject_team) + " · " : ""}vs ${esc(p.opponent || "—")} · ${esc(fmtDateTime(p.event_start))}</div>
+      </div>
+    </div>
+    ${flag ? `<div class="notice">${esc(flag)}</div>` : ""}
+    ${!p.model_validated ? `<div class="notice">El modelo (${esc(p.model_name)} ${esc(p.model_version)}) aún no está validado para esta categoría: trátalo con más cautela.</div>` : ""}
+
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
+        <div><div style="font-weight:800;font-size:16px">${esc(p.market_title)}</div>
+        <div class="faint" style="font-size:12px">${esc(marketTypeName(p.market_type))} · comprar ${p.side === "no" ? "NO" : "SÍ"} · <span class="mono">${esc(p.market_ticker)}</span></div></div>
+        ${lightBadge(p.light)}
+      </div>
+      <div style="margin-top:14px">
+        <div style="display:flex;justify-content:space-between;font-size:12.5px"><span>Prob. IA <b>${pct(p.model_prob)}</b></span><span class="muted">Precio Kalshi <b>${cents(p.price_ask)}</b></span></div>
+        <div class="prob-bar">
+          ${isNum(p.model_prob_low) ? `<div class="ci" style="left:${lo * 100}%;width:${(hi - lo) * 100}%"></div>` : ""}
+          <div class="fill" style="width:${Number(p.model_prob) * 100}%;opacity:.85"></div>
+          <div class="mkt" style="left:${Number(p.price_ask) * 100}%" title="Precio Kalshi"></div>
+        </div>
+        <div class="faint" style="font-size:11px">${isNum(p.model_prob_low) ? `Intervalo: ${pct(lo, 0)}–${pct(hi, 0)} · ` : ""}la marca blanca es el precio de compra</div>
+      </div>
+      <dl class="kv" style="margin-top:14px">
+        <dt>Precio de compra (ask)</dt><dd>${cents(p.price_ask)}</dd>
+        <dt>Precio de venta (bid)</dt><dd>${cents(p.price_bid)}</dd>
+        <dt>Spread</dt><dd>${isNum(p.price_bid) ? cents(p.price_ask - p.price_bid) : "—"}</dd>
+        <dt>Contratos disponibles a ese precio</dt><dd>${isNum(p.depth_at_ask) ? Math.floor(p.depth_at_ask) : "—"}</dd>
+        <dt>Comisión estimada / contrato</dt><dd>${cents(p.fee_per_contract)}</dd>
+        <dt>Valor esperado / contrato</dt><dd class="${p.ev_per_contract >= 0 ? "pos" : "neg"}">${signed(p.ev_per_contract, 1, 100, "¢")}</dd>
+        <dt>Cuota decimal equivalente</dt><dd>${isNum(p.price_ask) ? dec(1 / p.price_ask) : "—"}</dd>
+      </dl>
+      ${kalshiMarketUrl(p) ? `<a class="btn btn-block" style="margin-top:14px" href="${esc(kalshiMarketUrl(p))}" target="_blank" rel="noopener">Abrir en Kalshi ↗</a>` : ""}
+    </div>
+
+    <div class="section-title">Rendimiento reciente${f.stat_label ? ` · ${esc(f.stat_label)}` : ""}</div>
+    <div class="panel">
+      ${spark(f) || ""}
+      <div class="hitgrid" style="margin-top:12px">${hitCell("Últ. 5", f.last5)}${hitCell("Últ. 10", f.last10)}${hitCell("Últ. 15", f.last15)}</div>
+      ${f.season || isNum(f.std_dev) || isNum(f.minutes_avg_last10) ? `<dl class="kv" style="margin-top:12px">
+        ${f.season ? `<dt>Temporada</dt><dd>${dec(f.season.avg, 1)} · supera ${f.season.hits}/${f.season.n}</dd>` : ""}
+        ${isNum(f.std_dev) ? `<dt>Desviación típica</dt><dd>${dec(f.std_dev, 1)}</dd>` : ""}
+        ${isNum(f.minutes_avg_last10) ? `<dt>Minutos (últ. 10)</dt><dd>${dec(f.minutes_avg_last10, 1)} ± ${dec(f.minutes_std_last10, 1)}</dd>` : ""}
+      </dl>` : ""}
+      ${!f.last5 && !f.last10 ? none : ""}
+    </div>
+
+    <div class="section-title">Contexto</div>
+    <div class="panel">
+      ${x.splits ? `<div class="hitgrid">${hitCell("Local", x.splits.home)}${hitCell("Visitante", x.splits.away)}${hitCell("vs rival", x.splits.vs_opponent)}</div>` : none}
+      ${x.team_context?.length ? `<dl class="kv" style="margin-top:12px">${x.team_context.map((t) => `<dt>${esc(t.label)}</dt><dd>${esc(t.value)}${t.rank ? ` (${esc(t.rank)})` : ""}</dd>`).join("")}</dl>` : ""}
+    </div>
+
+    <div class="section-title">Lesiones y alineaciones</div>
+    <div class="panel">
+      ${x.lineup ? `<p style="margin-top:0"><span class="chip">${esc(CERT[x.lineup.status] || x.lineup.status)}</span> ${esc(x.lineup.note || "")}</p>` : ""}
+      ${x.injuries?.length ? `<div class="rows">${x.injuries.map((i) => `<div class="row"><div class="r-main"><div class="r-title">${esc(i.player)} · ${esc(i.team || "")}</div><div class="r-sub">${esc(i.source || "")} · ${esc(fmtDateTime(i.as_of))}</div></div><div class="r-right">${esc(i.status)}<br><span class="faint" style="font-weight:500">${esc(CERT[i.certainty] || "Desconocido")}</span></div></div>`).join("")}</div>` : (x.lineup ? "" : none)}
+    </div>
+
+    ${x.line_ladder?.length ? `<div class="section-title">Comparación de líneas</div>
+    <div class="panel scroll-x"><table class="tbl"><thead><tr><th>Línea</th><th>Precio</th><th>Prob. IA</th><th>Valor</th></tr></thead><tbody>
+      ${x.line_ladder.map((l) => `<tr ${Number(l.line) === Number(p.line) ? 'style="color:var(--accent);font-weight:800"' : ""}><td>${esc(l.line)}</td><td>${cents(l.ask)}</td><td>${pct(l.model_prob, 0)}</td><td class="${l.ev >= 0 ? "pos" : "neg"}">${signed(l.ev, 1, 100, "¢")}</td></tr>`).join("")}
+    </tbody></table></div>` : ""}
+
+    <div class="section-title">Por qué fue seleccionada</div>
+    <div class="panel">
+      <p style="margin-top:0">${esc(p.summary)}</p>
+      ${x.factors_for?.length ? `<div class="faint" style="font-size:12px;font-weight:700;margin-top:10px">A FAVOR</div><ul class="list pro">${x.factors_for.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>` : ""}
+      ${x.factors_against?.length ? `<div class="faint" style="font-size:12px;font-weight:700;margin-top:10px">RIESGOS</div><ul class="list con">${x.factors_against.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>` : ""}
+      ${x.confirmed?.length ? `<div class="faint" style="font-size:12px;font-weight:700;margin-top:10px">DATOS CONFIRMADOS</div><ul class="list">${x.confirmed.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>` : ""}
+      ${x.pending?.length ? `<div class="faint" style="font-size:12px;font-weight:700;margin-top:10px">DATOS PENDIENTES</div><ul class="list">${x.pending.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>` : ""}
+      ${x.uncertainty ? `<p class="faint" style="font-size:12.5px">Incertidumbre: ${esc(x.uncertainty)}</p>` : ""}
+    </div>
+
+    <div class="section-title">Modelo</div>
+    <div class="panel"><dl class="kv">
+      <dt>Modelo</dt><dd>${esc(p.model_name)} ${esc(p.model_version)}</dd>
+      <dt>Validado</dt><dd>${p.model_validated ? "Sí" : "No"}</dd>
+      ${x.model?.simulations ? `<dt>Simulaciones</dt><dd>${Number(x.model.simulations).toLocaleString("es")}</dd>` : ""}
+      ${isNum(x.model?.brier_backtest) ? `<dt>Brier backtest (modelo / mercado)</dt><dd>${dec(x.model.brier_backtest, 3)} / ${dec(x.model.brier_market_backtest, 3)}</dd>` : ""}
+      ${isNum(x.model?.n_backtest) ? `<dt>Casos en backtest</dt><dd>${x.model.n_backtest}</dd>` : ""}
+    </dl>${x.model?.description ? `<p class="faint" style="font-size:12.5px;margin-bottom:0">${esc(x.model.description)}</p>` : ""}</div>
+
+    ${p.rules_text ? `<div class="section-title">Reglas del contrato (Kalshi)</div><div class="panel"><p class="muted" style="margin:0;font-size:13px">${esc(p.rules_text)}</p><p class="faint" style="font-size:12px;margin-bottom:0">Cierre: ${esc(fmtDateTime(p.close_time))}</p></div>` : ""}
+
+    <div class="section-title">Fuentes</div>
+    <div class="panel src">
+      ${p.sources?.length ? p.sources.map((s) => `<div class="src-row"><div>${safeUrl(s.url) ? `<a href="${esc(safeUrl(s.url))}" target="_blank" rel="noopener">${esc(s.name)}</a>` : esc(s.name)}</div><div class="faint">${esc(fmtDateTime(s.fetched_at))}</div></div>`).join("") : none}
+      <p class="faint" style="font-size:12px;margin-bottom:0">Analizado: ${esc(fmtDateTime(p.analyzed_at))} · Actualizado: ${esc(fmtDateTime(p.updated_at))}</p>
+    </div>
+
+    ${p.updates?.length ? `<div class="section-title">Cambios posteriores</div><div class="panel"><div class="rows">${p.updates.map((u) => `<div class="row"><div class="r-main"><div class="r-title">${esc(u.field)}: ${esc(u.old_value)} → ${esc(u.new_value)}</div><div class="r-sub">${esc(u.reason || "")} · ${esc(fmtDateTime(u.created_at))}</div></div></div>`).join("")}</div></div>` : ""}
+
+    ${p.result ? `<div class="section-title">Resultado</div><div class="panel"><dl class="kv"><dt>Resultado</dt><dd class="${p.result === "won" ? "pos" : p.result === "lost" ? "neg" : ""}">${{ won: "Acierto", lost: "Fallo", void: "Anulada" }[p.result]}</dd>${isNum(p.result_value) ? `<dt>Valor real</dt><dd>${esc(p.result_value)}</dd>` : ""}<dt>Ganancia teórica / contrato</dt><dd>${signed(p.profit_per_contract, 0, 100, "¢")}</dd><dt>Liquidada</dt><dd>${esc(fmtDateTime(p.settled_at))}</dd></dl></div>` : ""}
+  `;
+  wireImageFallbacks(el);
+  el.querySelector("#back").addEventListener("click", (e) => {
+    if (history.length > 1) { e.preventDefault(); history.back(); }
+  });
+}
