@@ -1,116 +1,410 @@
-// Anillo de energía alrededor del regalo: un vórtice elíptico (toroide visto en perspectiva) hecho de
-// muchos filamentos finos y curvos azul/violeta, con una corona de nodos que titilan, ondas de luz que
-// recorren la corona, partículas y destellos. Los objetos deportivos del parlay orbitan y el anillo los
-// "captura". Todo es SVG propio y ligero (sin filtros de desenfoque, que traban el iPhone).
+// Anillo de energía (reconstrucción del vídeo de referencia) alrededor del regalo.
 //
-// Truco de la perspectiva: el anillo se dibuja como un CÍRCULO y se aplasta en vertical (scale 1×K). Así
-// basta con girar el círculo para que parezca que el anillo orbita en 3D. La mitad de atrás se pinta
-// detrás del regalo y la de delante, delante: el regalo queda "dentro" del vórtice.
+// Lo que se vio en el vídeo, fotograma a fotograma:
+//  · No es un aro plano: es un TOROIDE grueso visto desde arriba (~28°), con un agujero oscuro en el centro.
+//  · Está hecho de cientos de filamentos finos que dan la vuelta al TUBO (del borde exterior, por encima,
+//    hacia dentro del agujero), de longitudes y grosores distintos, un poco retorcidos (efecto vórtice).
+//  · Chispas blancas recorren los filamentos; una corona de puntos azules en el ecuador que titilan;
+//    órbitas elípticas finas (una segmentada) con un barrido de luz; partículas que se desplazan.
+//  · Las capas giran despacio a velocidades distintas; los objetos de colores llegan con una estela
+//    y una línea fina, el anillo los atrae y los "captura".
+//
+// Cómo se reconstruye: WebGL + shaders GLSL propios (sin librerías: Three.js pesa ~600 KB y aquí solo
+// hacen falta líneas y puntos). Toda la geometría del toroide se calcula en la GPU; el JS solo pasa el
+// tiempo. Dos lienzos transparentes: la mitad del anillo que queda DETRÁS del regalo y la de DELANTE.
+// Calidad adaptable (baja resolución/filamentos si el teléfono va justo), 60 fps máx., se para en
+// segundo plano y respeta "reducir movimiento" (dibuja un fotograma fijo).
 
 import { sportOf, SPORT_ICON } from "./util.js";
 
-export const RING = { cx: 170, cy: 336, ri: 70, ro: 166, k: 0.4 };
-const PALETTE = ["#7d8bff", "#5f9bff", "#9a7dff", "#c4b6ff", "#8fc0ff", "#6f7dff", "#dcd4ff"];
+// Geometría (unidades del SVG de la escena: viewBox 0 56 340 552)
+export const RING = { cx: 170, cy: 306, S: 108, R: 1, r: 0.46, tilt: 27 * Math.PI / 180, F: 7 };
+const COS = Math.cos(RING.tilt), SIN = Math.sin(RING.tilt);
+const VB = { x: 0, y: 56, w: 340, h: 552 };
 
+/** Proyecta un punto 3D del anillo a coordenadas del SVG (igual que el shader). d<0: delante del regalo. */
+export function project(x, y, z) {
+  const yu = y * COS + z * SIN, d = z * COS - y * SIN, k = RING.F / (RING.F + d);
+  return { x: RING.cx + x * k * RING.S, y: RING.cy - yu * k * RING.S, d, k };
+}
+
+// ---------- shaders
+const HEAD = `
+uniform vec4 u_map;   // SVG -> clip
+uniform vec4 u_geo;   // cx, cy, S, F
+uniform vec2 u_cam;   // cos, sin de la inclinación
+uniform float u_ph;   // fase de giro acumulada
+uniform float u_boost;
+uniform vec2 u_hit;   // ángulo y fuerza de la última captura
+vec3 proj(vec3 P) {
+  float yu = P.y * u_cam.x + P.z * u_cam.y;
+  float d = P.z * u_cam.x - P.y * u_cam.y;
+  float k = u_geo.w / (u_geo.w + d);
+  vec2 s = vec2(u_geo.x + P.x * k * u_geo.z, u_geo.y - yu * k * u_geo.z);
+  gl_Position = vec4(s.x * u_map.x + u_map.y, s.y * u_map.z + u_map.w, 0.0, 1.0);
+  return vec3(s, d);
+}
+float angDist(float a, float b) { float x = mod(a - b + 3.14159265, 6.2831853) - 3.14159265; return abs(x); }
+`;
+
+const FIL_VS = `
+attribute vec4 a_f;   // u0, v0, largo, semilla
+attribute float a_s;  // 0..1 a lo largo del filamento
+${HEAD}
+uniform vec2 u_tor;   // R, r
+varying float v_s, v_seed, v_a, v_d, v_hb;
+varying vec3 v_col;
+void main() {
+  float seed = a_f.w;
+  float fam = floor(fract(seed * 7.13) * 3.0);
+  float spd = fam < 0.5 ? 0.06 : (fam < 1.5 ? 0.10 : 0.15);       // capas a distinta velocidad
+  float v = a_f.y + a_s * a_f.z;
+  float u = a_f.x + u_ph * spd + 0.16 * (a_s - 0.5) + 0.025 * sin(v * 2.0 + seed * 6.0);  // giro + leve torsión de vórtice
+  float rr = u_tor.y * (1.0 + 0.022 * sin(v * 3.0 + u_ph * 1.7 + seed * 40.0) + (fract(seed * 13.7) - 0.5) * 0.07);
+  rr *= 1.0 + 0.05 * u_boost;
+  float cv = cos(v), sv = sin(v);
+  vec3 P = vec3((u_tor.x + rr * cv) * cos(u), rr * sv, (u_tor.x + rr * cv) * sin(u));
+  vec3 s = proj(P);
+  v_d = s.z;
+  // cara que mira a la cámara más brillante (las de detrás del tubo se ven, más tenues)
+  vec3 n = vec3(cv * cos(u), sv, cv * sin(u));
+  float facing = dot(n, vec3(0.0, u_cam.y, -u_cam.x));
+  float ends = pow(sin(3.14159 * a_s), 0.6);
+  float base = 0.26 + fract(seed * 3.31) * 0.40;
+  v_a = base * ends * (0.38 + 0.62 * smoothstep(-0.35, 0.7, facing)) * (1.0 + 0.8 * u_boost);
+  float hue = fract(seed * 5.77);
+  vec3 blue = vec3(0.26, 0.36, 1.0), violet = vec3(0.58, 0.42, 1.0), cyan = vec3(0.45, 0.86, 1.0);
+  v_col = hue < 0.12 ? cyan : mix(blue, violet, hue);
+  v_col = mix(v_col, vec3(0.85, 0.88, 1.0), 0.35 * smoothstep(0.5, 1.0, sv));   // brillo en la parte de arriba
+  v_hb = u_hit.y * exp(-pow(angDist(u, u_hit.x) * 2.6, 2.0)) * ends;
+  v_s = a_s; v_seed = seed;
+}`;
+
+const FIL_FS = `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+uniform float u_side, u_gain, u_ph, u_out;
+varying float v_s, v_seed, v_a, v_d, v_hb;
+varying vec3 v_col;
+void main() {
+  if (u_side * v_d < 0.0) discard;
+  float sp = fract(v_s - u_ph * (0.30 + fract(v_seed * 31.0) * 0.45) - v_seed * 7.0);
+  float spark = exp(-sp * 26.0) * step(0.5, fract(v_seed * 91.7));
+  vec3 c = v_col * v_a + vec3(0.9, 0.93, 1.0) * spark * 0.95 + vec3(0.75, 0.8, 1.0) * v_hb;
+  float a = clamp(v_a + spark * 0.6 + v_hb, 0.0, 1.0);
+  gl_FragColor = vec4(c * u_gain, a * u_gain * u_out);
+}`;
+
+// Puntos: corona del ecuador (tipo 0) y partículas que recorren el tubo (tipo 1)
+const PT_VS = `
+attribute vec4 a_p;   // u0, v0/radio, velocidad, semilla
+attribute float a_k;
+${HEAD}
+uniform vec2 u_tor;
+uniform float u_dpr;
+varying float v_a, v_d;
+varying vec3 v_col;
+void main() {
+  float seed = a_p.w;
+  vec3 P; float size;
+  if (a_k < 0.5) {
+    float u = a_p.x + u_ph * 0.045;
+    float rad = a_p.y;
+    P = vec3(rad * cos(u), (fract(seed * 17.0) - 0.5) * 0.06, rad * sin(u));
+    float tw = 0.5 + 0.5 * sin(u_ph * 2.2 * (0.6 + seed) + seed * 50.0);
+    v_a = 0.55 + 0.75 * tw;
+    size = (fract(seed * 9.0) > 0.85 ? 5.0 : 3.4);
+    v_col = mix(vec3(0.5, 0.62, 1.0), vec3(0.95, 0.93, 1.0), step(0.85, fract(seed * 9.0)));
+  } else {
+    float u = a_p.x + u_ph * 0.10;
+    float v = a_p.y + u_ph * a_p.z;
+    float rr = u_tor.y * 1.04;
+    P = vec3((u_tor.x + rr * cos(v)) * cos(u), rr * sin(v), (u_tor.x + rr * cos(v)) * sin(u));
+    v_a = 0.55 + 0.45 * sin(u_ph * 3.0 + seed * 30.0);
+    size = 1.8;
+    v_col = vec3(0.86, 0.9, 1.0);
+  }
+  v_a *= 1.0 + 0.6 * u_boost + u_hit.y * exp(-pow(angDist(atan(P.z, P.x), u_hit.x) * 2.6, 2.0));
+  vec3 s = proj(P);
+  v_d = s.z;
+  gl_PointSize = size * u_dpr * (u_geo.w / (u_geo.w + s.z));
+}`;
+const PT_FS = `
+precision mediump float;
+uniform float u_side, u_gain, u_out;
+varying float v_a, v_d;
+varying vec3 v_col;
+void main() {
+  if (u_side * v_d < 0.0) discard;
+  float r = length(gl_PointCoord - 0.5);
+  float a = v_a * smoothstep(0.5, 0.05, r);
+  gl_FragColor = vec4(v_col * a * u_gain, a * u_gain * u_out);
+}`;
+
+// Órbitas elípticas finas: una segmentada en el ecuador y otra sobre el tubo, con barrido de luz
+const ORB_VS = `
+attribute vec4 a_o;   // ángulo, radio, altura, índice
+${HEAD}
+varying float v_a, v_d;
+void main() {
+  float u = a_o.x;
+  vec3 P = vec3(a_o.y * cos(u), a_o.z, a_o.y * sin(u));
+  vec3 s = proj(P);
+  v_d = s.z;
+  float scanAng = u_ph * (a_o.w < 0.5 ? 0.55 : -0.38) + a_o.w * 2.0;
+  float scan = exp(-pow(angDist(u, scanAng) * 2.2, 2.0));
+  float seg = a_o.w < 0.5 ? step(0.38, fract(u * 36.0 / 6.2831853)) : 1.0;
+  v_a = (0.22 + 0.85 * scan) * seg * (1.0 + u_boost);
+}`;
+const ORB_FS = `
+precision mediump float;
+uniform float u_side, u_gain, u_out;
+varying float v_a, v_d;
+void main() {
+  if (u_side * v_d < 0.0) discard;
+  vec3 c = vec3(0.62, 0.66, 1.0) * v_a;
+  gl_FragColor = vec4(c * u_gain, v_a * u_gain * u_out);
+}`;
+
+// Fondo azul marino con halo violeta y centro oscuro (solo detrás): da contraste sobre el césped
+const POOL_VS = `
+attribute vec2 a_q;
+uniform vec4 u_map;
+uniform vec4 u_box;
+varying vec2 v_q;
+void main() {
+  v_q = a_q;
+  vec2 s = u_box.xy + a_q * u_box.zw;
+  gl_Position = vec4(s.x * u_map.x + u_map.y, s.y * u_map.z + u_map.w, 0.0, 1.0);
+}`;
+const POOL_FS = `
+precision mediump float;
+uniform float u_boost;
+varying vec2 v_q;
+void main() {
+  float e = length(v_q);
+  float hole = length(v_q * vec2(1.0, 0.96) - vec2(0.0, -0.08)) ;
+  float a = 0.9 * (1.0 - smoothstep(0.72, 1.0, e));
+  vec3 c = mix(vec3(0.012, 0.016, 0.07), vec3(0.04, 0.05, 0.2), smoothstep(0.15, 0.75, e));
+  float halo = exp(-pow((e - 0.66) / 0.16, 2.0)) * (0.22 + 0.25 * u_boost);
+  c += vec3(0.35, 0.3, 1.0) * halo;
+  c *= mix(0.55, 1.0, smoothstep(0.18, 0.36, hole));
+  gl_FragColor = vec4(c * a, a);
+}`;
+
+// ---------- geometría (fija: misma semilla en cada pintado)
 let seed = 23;
-const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280); // fijo: mismo dibujo en cada pintado
-const pol = (r, a) => [r * Math.cos(a), r * Math.sin(a)];
-const f1 = (n) => n.toFixed(1);
+const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
+const N_FIL = 560, SEG = 34, N_CORONA = 76, N_PART = 120;
 
-/** Filamento curvo: nace en el borde interior oscuro y se arquea hacia el perímetro (giro de vórtice). */
-function filament(a, opts = {}) {
-  const { ri, ro } = RING;
-  const sw = 0.5 + rnd() * 0.4;
-  const [x0, y0] = pol(ri + rnd() * 6, a);
-  const [x1, y1] = pol(ro - rnd() * 16, a + sw);
-  const [cx, cy] = pol((ri + ro) / 2 + 14 + rnd() * 20, a + sw * 0.28);
-  const col = opts.color || PALETTE[Math.floor(rnd() * PALETTE.length)];
-  const op = opts.op ?? 0.38 + rnd() * 0.45;
-  const w = opts.w ?? 0.7 + rnd() * 0.9;
-  return `<path d="M${f1(x0)} ${f1(y0)}Q${f1(cx)} ${f1(cy)} ${f1(x1)} ${f1(y1)}" stroke="${col}" stroke-opacity="${op.toFixed(2)}" stroke-width="${w.toFixed(2)}"/>`;
-}
-
-function buildDefs() {
+function buildGeometry() {
   seed = 23;
-  // Tres familias de filamentos que titilan con desfase (no pulsan todos a la vez)
-  const fams = [[], [], []];
-  for (let i = 0; i < 186; i++) fams[i % 3].push(filament((i / 186) * Math.PI * 2 + rnd() * 0.05));
-  // Ondas de luz: un sector de filamentos brillantes que da vueltas más rápido que el resto
-  const wave = (from, span, n) => {
-    let s = "";
-    for (let i = 0; i < n; i++) {
-      const t = i / n;
-      const fade = Math.sin(t * Math.PI); // más intenso en el centro del sector
-      s += filament(from + t * span, { color: t > 0.35 && t < 0.65 ? "#e6defc" : "#a9b8ff", op: 0.35 + 0.65 * fade, w: 1 + 0.9 * fade });
+  const fil = new Float32Array(N_FIL * SEG * 2 * 5);
+  let o = 0;
+  for (let i = 0; i < N_FIL; i++) {
+    // estratificado y barajado: cualquier prefijo cubre todo el anillo (calidad baja = menos filamentos)
+    const slot = (i * 197) % N_FIL;
+    const u0 = ((slot + rnd()) / N_FIL) * Math.PI * 2;
+    const v0 = rnd() * Math.PI * 2;
+    const len = (0.7 + rnd() * 1.05) * Math.PI;
+    const sd = rnd();
+    for (let j = 0; j < SEG; j++) {
+      for (const s of [j / SEG, (j + 1) / SEG]) {
+        fil[o++] = u0; fil[o++] = v0; fil[o++] = len; fil[o++] = sd; fil[o++] = s;
+      }
     }
-    return s;
+  }
+  const pts = new Float32Array((N_CORONA + N_PART) * 5);
+  o = 0;
+  for (let i = 0; i < N_CORONA; i++) {
+    pts[o++] = (i / N_CORONA) * Math.PI * 2 + rnd() * 0.03; pts[o++] = RING.R + RING.r + 0.12 + rnd() * 0.05;
+    pts[o++] = 0; pts[o++] = rnd(); pts[o++] = 0;
+  }
+  for (let i = 0; i < N_PART; i++) {
+    pts[o++] = rnd() * Math.PI * 2; pts[o++] = rnd() * Math.PI * 2; pts[o++] = 0.25 + rnd() * 0.5; pts[o++] = rnd(); pts[o++] = 1;
+  }
+  const ORB_N = 160, loops = [[RING.R + RING.r + 0.26, 0, 0], [RING.R, RING.r + 0.05, 1]];
+  const orb = new Float32Array(loops.length * ORB_N * 2 * 4);
+  o = 0;
+  for (const [rad, y, idx] of loops) {
+    for (let j = 0; j < ORB_N; j++) {
+      for (const a of [j / ORB_N, (j + 1) / ORB_N]) { orb[o++] = a * Math.PI * 2; orb[o++] = rad; orb[o++] = y; orb[o++] = idx; }
+    }
+  }
+  return { fil, pts, orb };
+}
+let GEO = null;
+
+function compile(gl, vs, fs) {
+  const p = gl.createProgram();
+  for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) || "shader");
+    gl.attachShader(p, s);
+  }
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) || "link");
+  const loc = {};
+  const nu = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < nu; i++) { const n = gl.getActiveUniform(p, i).name; loc[n] = gl.getUniformLocation(p, n); }
+  const na = gl.getProgramParameter(p, gl.ACTIVE_ATTRIBUTES);
+  for (let i = 0; i < na; i++) { const n = gl.getActiveAttrib(p, i).name; loc[n] = gl.getAttribLocation(p, n); }
+  return { p, loc };
+}
+
+/** Un lienzo (mitad de atrás, side=+1, o de delante, side=-1). */
+function makeLayer(canvas, side) {
+  const gl = canvas.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: true, depth: false, stencil: false, powerPreference: "low-power" });
+  if (!gl) return null;
+  GEO = GEO || buildGeometry();
+  const progs = {
+    fil: compile(gl, FIL_VS, FIL_FS),
+    pt: compile(gl, PT_VS, PT_FS),
+    orb: compile(gl, ORB_VS, ORB_FS),
+    pool: side > 0 ? compile(gl, POOL_VS, POOL_FS) : null,
   };
-  const g = (id, inner) => `<g id="${id}" fill="none" stroke-linecap="round">${inner}</g>`;
-  return `
-    <radialGradient id="ring-pool" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#03051a" stop-opacity=".96"/><stop offset=".62" stop-color="#070b2e" stop-opacity=".88"/><stop offset=".86" stop-color="#0a1040" stop-opacity=".45"/><stop offset="1" stop-color="#0a1040" stop-opacity="0"/></radialGradient>
-    <radialGradient id="ring-hole" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#02030c"/><stop offset=".7" stop-color="#070a24"/><stop offset="1" stop-color="#1a1f5c" stop-opacity="0"/></radialGradient>
-    <radialGradient id="ring-halo" cx=".5" cy=".5" r=".5"><stop offset=".35" stop-color="#5b5bff" stop-opacity=".0"/><stop offset=".62" stop-color="#6a5cff" stop-opacity=".45"/><stop offset=".8" stop-color="#3d6bff" stop-opacity=".22"/><stop offset="1" stop-color="#3d6bff" stop-opacity="0"/></radialGradient>
-    <radialGradient id="gift-halo" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#b9a8ff" stop-opacity=".38"/><stop offset="1" stop-color="#b9a8ff" stop-opacity="0"/></radialGradient>
-    <radialGradient id="node-glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#f3efff" stop-opacity=".9"/><stop offset="1" stop-color="#b9a8ff" stop-opacity="0"/></radialGradient>
-    <clipPath id="ring-clip-back" clipPathUnits="userSpaceOnUse"><rect x="-400" y="0" width="1140" height="${RING.cy}"/></clipPath>
-    <clipPath id="ring-clip-front" clipPathUnits="userSpaceOnUse"><rect x="-400" y="${RING.cy}" width="1140" height="900"/></clipPath>
-    ${g("ring-f1", fams[0].join(""))}${g("ring-f2", fams[1].join(""))}${g("ring-f3", fams[2].join(""))}
-    ${g("ring-w1", wave(0, 1.15, 26))}${g("ring-w2", wave(Math.PI, 0.8, 16))}`;
+  const buf = (data) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); return b; };
+  const bufs = { fil: buf(GEO.fil), pt: buf(GEO.pts), orb: buf(GEO.orb), quad: buf(new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1])) };
+  let enabled = [];
+  const attr = (b, loc, size, stride, off) => {
+    gl.bindBuffer(gl.ARRAY_BUFFER, b);
+    if (loc < 0 || loc === undefined) return;
+    gl.enableVertexAttribArray(loc); enabled.push(loc);
+    gl.vertexAttribPointer(loc, size, gl.FLOAT, false, stride * 4, off * 4);
+  };
+  const reset = () => { for (const l of enabled) gl.disableVertexAttribArray(l); enabled = []; };
+  const common = (pr, U) => {
+    const l = pr.loc;
+    gl.useProgram(pr.p);
+    if (l.u_map) gl.uniform4fv(l.u_map, U.map);
+    if (l.u_geo) gl.uniform4f(l.u_geo, RING.cx, RING.cy, RING.S, RING.F);
+    if (l.u_cam) gl.uniform2f(l.u_cam, COS, SIN);
+    if (l.u_ph) gl.uniform1f(l.u_ph, U.ph);
+    if (l.u_boost) gl.uniform1f(l.u_boost, U.boost);
+    if (l.u_hit) gl.uniform2f(l.u_hit, U.hitU, U.hitS);
+    if (l.u_tor) gl.uniform2f(l.u_tor, RING.R, RING.r);
+    if (l.u_side) gl.uniform1f(l.u_side, side);
+    if (l.u_gain) gl.uniform1f(l.u_gain, side > 0 ? 0.95 : 0.6);
+    if (l.u_out) gl.uniform1f(l.u_out, side > 0 ? 0.35 : 0.12);   // casi aditivo: la luz se suma
+    if (l.u_dpr) gl.uniform1f(l.u_dpr, U.dpr);
+  };
+  return {
+    gl,
+    render(U) {
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.enable(gl.BLEND);
+      if (progs.pool) {
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        const pr = progs.pool; common(pr, U);
+        gl.uniform4f(pr.loc.u_box, RING.cx, RING.cy - 0.05 * RING.S, 1.78 * RING.S, 1.02 * RING.S);
+        attr(bufs.quad, pr.loc.a_q, 2, 2, 0);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); reset();
+      }
+      gl.blendFunc(gl.ONE, gl.ONE);   // luz aditiva
+      let pr = progs.orb; common(pr, U);
+      attr(bufs.orb, pr.loc.a_o, 4, 4, 0);
+      gl.drawArrays(gl.LINES, 0, GEO.orb.length / 4); reset();
+      pr = progs.fil; common(pr, U);
+      attr(bufs.fil, pr.loc.a_f, 4, 5, 0); attr(bufs.fil, pr.loc.a_s, 1, 5, 4);
+      gl.drawArrays(gl.LINES, 0, Math.round(N_FIL * U.frac) * SEG * 2); reset();
+      pr = progs.pt; common(pr, U);
+      attr(bufs.pt, pr.loc.a_p, 4, 5, 0); attr(bufs.pt, pr.loc.a_k, 1, 5, 4);
+      gl.drawArrays(gl.POINTS, 0, N_CORONA + Math.round(N_PART * U.frac)); reset();
+    },
+    destroy() { try { gl.getExtension("WEBGL_lose_context")?.loseContext(); } catch {} },
+  };
 }
 
-function nodesAndParticles() {
-  seed = 91;
-  const { ro, ri } = RING;
-  let nodes = "";
-  const N = 44;
-  for (let i = 0; i < N; i++) {
-    const [x, y] = pol(ro + 7, (i / N) * Math.PI * 2);
-    const big = i % 5 === 0;
-    nodes += `${big ? `<circle cx="${f1(x)}" cy="${f1(y)}" r="8" fill="url(#node-glow)" class="rn-glow" style="--d:${(i * 0.21).toFixed(2)}s"/>` : ""}<circle class="rn" cx="${f1(x)}" cy="${f1(y)}" r="${big ? 2.8 : 2}" style="--d:${(i * 0.21).toFixed(2)}s"/>`;
+let live = null;
+/**
+ * Arranca el anillo en una escena (.arena con canvas.ring-gl.back y .front). Devuelve el control.
+ * reduceMotion(): si es true se dibuja un fotograma fijo (sin bucle).
+ */
+export function mountRing(arena, reduceMotion) {
+  if (live) live.stop();
+  const cb = arena.querySelector("canvas.ring-gl.back"), cf = arena.querySelector("canvas.ring-gl.front");
+  if (!cb || !cf) return null;
+  let back, front;
+  try { back = makeLayer(cb, 1); front = makeLayer(cf, -1); } catch (e) { console.warn("anillo WebGL:", e); }
+  if (!back || !front) { back?.destroy(); front?.destroy(); arena.classList.add("no-gl"); return null; }
+  // calidad: nivel 0 nítido; si los fotogramas van lentos se baja resolución y nº de filamentos
+  const LEVELS = [{ dpr: Math.min(window.devicePixelRatio || 1, 1.75), frac: 1 }, { dpr: 1.25, frac: 0.72 }, { dpr: 1, frac: 0.5 }];
+  let level = 0, W = 0, H = 0;
+  const ctl = { stopped: false, raf: 0 };
+  const U = { map: [0, 0, 0, 0], ph: 0, boost: 0, hitU: 0, hitS: 0, dpr: 1, frac: 1 };
+  const resize = () => {
+    const r = arena.getBoundingClientRect();
+    W = r.width; H = r.height;
+    if (!W || !H) return;
+    const q = LEVELS[level];
+    U.dpr = q.dpr; U.frac = q.frac;
+    for (const c of [cb, cf]) { c.width = Math.round(W * q.dpr); c.height = Math.round(H * q.dpr); }
+    // igual que preserveAspectRatio="xMidYMid meet" del SVG
+    const s = Math.min(W / VB.w, H / VB.h), ox = (W - VB.w * s) / 2, oy = (H - VB.h * s) / 2;
+    U.map = [(2 * s) / W, (2 * (ox - VB.x * s)) / W - 1, (-2 * s) / H, 1 - (2 * (oy - VB.y * s)) / H];
+  };
+  resize();
+  const draw = () => { back.render(U); front.render(U); };
+  const ro = new ResizeObserver(() => { resize(); if (reduceMotion() && !ctl.stopped) draw(); });
+  ro.observe(arena);
+  let last = 0, acc = 0, frames = 0, prevBoost = 0;
+  const tick = (now) => {
+    if (ctl.stopped) return;
+    if (!arena.isConnected) { ctl.stop(); return; }
+    ctl.raf = requestAnimationFrame(tick);
+    if (document.hidden) { last = 0; return; }
+    const dt = last ? now - last : 16;
+    if (dt < 15) return;                 // máx. ~60 fps (en pantallas de 120 Hz ahorra batería)
+    last = now;
+    const step = Math.min(dt, 50) / 1000;
+    const want = arena.classList.contains("opening") ? 1 : 0;
+    U.boost += (want - U.boost) * Math.min(1, step * (want ? 6 : 2));
+    U.ph = (U.ph + step * (1 + 3.5 * U.boost)) % 4000;
+    U.hitS *= Math.exp(-step * 2.4);
+    if (U.boost > 0.01 && prevBoost <= 0.01) U.hitS = 0;
+    prevBoost = U.boost;
+    draw();
+    if (dt < 100) { acc += dt; frames++; }
+    if (frames >= 90) {
+      if (acc / frames > 24 && level < LEVELS.length - 1) { level++; resize(); }
+      acc = 0; frames = 0;
+    }
+  };
+  ctl.stop = () => {
+    if (ctl.stopped) return;
+    ctl.stopped = true; cancelAnimationFrame(ctl.raf); ro.disconnect();
+    back.destroy(); front.destroy();
+    if (live === ctl) live = null;
+  };
+  /** Captura de un objeto en el ángulo u (mundo): los filamentos de esa zona se iluminan. */
+  ctl.hit = (u) => { U.hitU = u; U.hitS = 1; if (reduceMotion()) draw(); };
+  live = ctl;
+  arena.__ring = ctl;
+  if (reduceMotion()) {
+    U.ph = 18;
+    draw();
+    ctl.raf = 0;
+  } else {
+    ctl.raf = requestAnimationFrame(tick);
   }
-  let parts = "";
-  for (let i = 0; i < 26; i++) {
-    const [x, y] = pol(ri + 10 + rnd() * (ro - ri + 14), rnd() * Math.PI * 2);
-    parts += `<circle class="rp" cx="${f1(x)}" cy="${f1(y)}" r="${(0.7 + rnd() * 0.9).toFixed(2)}" style="--d:${(rnd() * 4).toFixed(2)}s"/>`;
-  }
-  return { nodes, parts };
+  return ctl;
 }
 
-const DEF_MARKUP = buildDefs();
-const { nodes: NODES, parts: PARTS } = nodesAndParticles();
-export const RING_DEFS = DEF_MARKUP;
-
-/** Una mitad del anillo (atrás o delante del regalo). */
-function layer(which) {
-  const { cx, cy, ri, ro, k } = RING;
-  const front = which === "front";
-  // Fondo azul marino, halo y centro oscuro: completos (sin recortar), detrás del regalo
-  const base = front ? "" : `<g class="ring-base" aria-hidden="true">
-    <ellipse cx="${cx}" cy="${cy}" rx="${ro + 46}" ry="${(ro + 46) * k + 22}" fill="url(#ring-pool)"/>
-    <ellipse class="ring-halo" cx="${cx}" cy="${cy}" rx="${ro + 34}" ry="${(ro + 34) * k + 14}" fill="url(#ring-halo)"/>
-    <ellipse cx="${cx}" cy="${cy}" rx="${ri + 10}" ry="${(ri + 10) * k}" fill="url(#ring-hole)"/>
-  </g>`;
-  return `${base}<g class="ring ring-${which}" clip-path="url(#ring-clip-${which})" aria-hidden="true">
-    <g transform="translate(${cx} ${cy}) scale(1 ${k})">
-      <g transform="translate(0 -24) scale(.93)" opacity=".45"><use href="#ring-f2" class="ring-spin"/></g>
-      <use href="#ring-f1" class="ring-spin rs1"/>
-      <use href="#ring-f2" class="ring-spin rs2"/>
-      <use href="#ring-f3" class="ring-spin rs3"/>
-      <use href="#ring-w1" class="ring-wave"/>
-      <use href="#ring-w2" class="ring-wave2"/>
-      <circle r="${ri + 2}" fill="none" stroke="#c4b6ff" stroke-opacity=".5" stroke-width="1.6"/>
-      <g class="ring-spin ring-nodes">${NODES}</g>
-      <g class="ring-parts">${PARTS}</g>
-    </g>
-  </g>${front ? `<ellipse class="ring-flash" cx="${cx}" cy="${cy}" rx="${ro + 10}" ry="${(ro + 10) * k}" fill="url(#ring-halo)" aria-hidden="true"/>` : ""}`;
-}
-
-export const RING_BACK = layer("back");
-export const RING_FRONT = layer("front");
+/** Lienzos WebGL de la escena (detrás y delante del regalo). */
+export const RING_BACK = `<canvas class="ring-gl back" aria-hidden="true"></canvas>`;
+export const RING_FRONT = `<canvas class="ring-gl front" aria-hidden="true"></canvas>`;
 /** Capa de los objetos deportivos: por encima de los jugadores para que se lean bien. */
 export const RING_ORBS = `<g class="ring-orbs"></g>`;
+export const RING_DEFS = `<radialGradient id="gift-halo" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#b9a8ff" stop-opacity=".38"/><stop offset="1" stop-color="#b9a8ff" stop-opacity="0"/></radialGradient>`;
 /** Halo suave detrás del regalo que late con el anillo (el regalo no se toca). */
-export const GIFT_HALO = `<ellipse class="gift-halo" cx="170" cy="292" rx="86" ry="74" fill="url(#gift-halo)"/>`;
+export const GIFT_HALO = `<ellipse class="gift-halo" cx="170" cy="296" rx="86" ry="74" fill="url(#gift-halo)"/>`;
 
 // ---------- objetos deportivos que el anillo atrae
 const EXTRA_ICON = {
@@ -121,16 +415,17 @@ const iconFor = (sport, alt) => {
   if (sport === "baseball" && alt) return EXTRA_ICON.glove;
   return EXTRA_ICON[sport] || SPORT_ICON[sport] || SPORT_ICON.other;
 };
+const f1 = (n) => n.toFixed(1);
 
+/** El objeto: el balón dentro de una cápsula redonda con el color del deporte (como los marcadores del vídeo). */
 function orbMarkup(sport, alt) {
-  const label = sportOf(sport).name;
-  const w = 30 + label.length * 4.9;
   const color = sportOf(sport).color;
-  return `<line class="orb-link" x1="0" y1="0" x2="0" y2="0"/>
+  return `<line class="orb-link" x1="0" y1="0" x2="0" y2="0" stroke="${color}"/>
+    <path class="orb-trail" d="" stroke="${color}"/>
     <g class="orb-body">
-      <rect x="${f1(-w / 2)}" y="-10" width="${f1(w)}" height="20" rx="10" fill="#0b1030" fill-opacity=".88" stroke="${color}" stroke-width="1.3"/>
-      <svg x="${f1(-w / 2 + 4)}" y="-7.5" width="15" height="15" viewBox="0 0 32 32">${iconFor(sport, alt).replace(/^<svg[^>]*>|<\/svg>$/g, "")}</svg>
-      <text x="${f1(-w / 2 + 23)}" y="3.6" font-size="9.5" font-weight="700" fill="#eef0ff">${label}</text>
+      <circle r="17" fill="${color}" opacity=".22"/>
+      <circle r="12.5" fill="#0b1030" fill-opacity=".9" stroke="${color}" stroke-width="1.4"/>
+      <svg x="-9" y="-9" width="18" height="18" viewBox="0 0 32 32">${iconFor(sport, alt).replace(/^<svg[^>]*>|<\/svg>$/g, "")}</svg>
     </g>`;
 }
 
@@ -138,9 +433,9 @@ const ease = (t) => t * t * (3 - 2 * t);
 const NS = "http://www.w3.org/2000/svg";
 
 /**
- * Bucle de objetos: aparecen alrededor del anillo, orbitan, el vórtice los atrae (acelerando en espiral),
- * destello de captura y desaparecen. Solo deportes del parlay (data-sports de la escena).
- * `tween(ctl, ms, fn)` y `reduceMotion()` vienen de la escena (se cancelan solos al salir).
+ * Bucle de objetos: aparecen a un lado por encima del anillo, recorren una curva en 3D, el vórtice los
+ * atrae (acelerando hacia la superficie del tubo), destello de captura y desaparecen. Solo los deportes
+ * del parlay (data-sports de la escena). `tween(ctl, ms, fn)` y `reduceMotion()` vienen de la escena.
  */
 export async function runRingObjects(ctl, svg, tween, reduceMotion) {
   const host = svg.querySelector(".ring-orbs");
@@ -148,47 +443,55 @@ export async function runRingObjects(ctl, svg, tween, reduceMotion) {
   if (!host || !arena) return;
   const wait = (ms) => tween(ctl, ms, () => {});
   let n = 0, lastSport = "";
-  await wait(1500);
+  await wait(1200);
   for (;;) {
     const sports = (arena.dataset.sports || "").split(",").filter(Boolean);
     if (!sports.length || reduceMotion() || arena.classList.contains("opening")) { await wait(1500); continue; }
-    // no repetir el mismo deporte seguido si hay más de uno
     let sport = sports[n % sports.length];
     if (sports.length > 1 && sport === lastSport) sport = sports[(n + 1) % sports.length];
     lastSport = sport;
     const alt = n % 2 === 1;
+    const left = n % 2 === 0;
     n++;
     const g = document.createElementNS(NS, "g");
     g.setAttribute("class", "orb");
     g.innerHTML = orbMarkup(sport, alt);
     host.appendChild(g);
-    const body = g.querySelector(".orb-body"), link = g.querySelector(".orb-link");
-    const a0 = Math.random() * Math.PI * 2;
-    const { cx, ro, k } = RING;
-    const ocy = 318, orx = 128, ory = 104;          // órbita exterior (dentro de la pantalla)
-    const crx = (RING.ri + ro) / 2, cry = crx * k;   // corona (donde se captura)
-    let fx = 0, fy = 0;
+    const body = g.querySelector(".orb-body"), link = g.querySelector(".orb-link"), trail = g.querySelector(".orb-trail");
+    // en 3D: empieza a un lado (algo por detrás) y avanza hacia el frente mientras baja hacia el tubo
+    const dir = left ? 1 : -1;
+    const u0 = left ? -Math.PI - 0.15 + Math.random() * 0.35 : 0.15 - Math.random() * 0.35;
+    const sweep = 0.85 + Math.random() * 0.35;
+    const { R, r } = RING;
+    const hist = [];
+    let uEnd = u0, fx = 0, fy = 0;
     try {
-      await tween(ctl, 4600, (t) => {
-        let r = 1, ang = a0 + 0.55 * Math.min(t / 0.6, 1), sc = 1, op = 1, lk = 0.55;
-        if (t < 0.12) { sc = 0.6 + 0.4 * ease(t / 0.12); op = t / 0.12; }
-        if (t > 0.6) {
-          const u = Math.min((t - 0.6) / 0.3, 1), e = u * u * u;    // aceleración hacia el vórtice
-          r = 1 - e; ang += 1.3 * e; sc = 1 - 0.75 * e; lk = 0.55 * (1 - u);
+      await tween(ctl, 4400, (t) => {
+        let rho = 1.2, y = 1.05 + 0.08 * Math.sin(t * 9), sc = 1, op = 1, lk = 0.6;
+        const u = u0 + dir * sweep * ease(Math.min(t / 0.92, 1));
+        if (t < 0.12) { sc = 0.5 + 0.5 * ease(t / 0.12); op = t / 0.12; }
+        if (t > 0.5) {
+          const q = Math.min((t - 0.5) / 0.4, 1), e = q * q * q;     // atracción: acelera hacia el tubo
+          rho = 1.2 + (R - 1.2) * e; y = y + (r * 0.95 - y) * e; sc = 1 - 0.65 * e; lk = 0.6 * (1 - q);
         }
-        // mezcla entre la órbita exterior y la corona del anillo
-        const x = cx + Math.cos(ang) * (crx + (orx - crx) * r);
-        const y = (RING.cy + (ocy - RING.cy) * r) + Math.sin(ang) * (cry + (ory - cry) * r);
-        if (t > 0.9) op = 1 - (t - 0.9) / 0.1;
-        fx = x; fy = y;
-        body.setAttribute("transform", `translate(${f1(x)} ${f1(y)}) scale(${(sc * 1.35).toFixed(3)})`);
+        if (t > 0.9) op = Math.max(0, 1 - (t - 0.9) / 0.1);
+        const p = project(rho * Math.cos(u), y, rho * Math.sin(u));
+        uEnd = u; fx = p.x; fy = p.y;
+        body.setAttribute("transform", `translate(${f1(p.x)} ${f1(p.y)}) scale(${(sc * p.k).toFixed(3)})`);
         body.setAttribute("opacity", op.toFixed(2));
-        // conector fino hacia el punto de la corona en ese mismo ángulo
-        link.setAttribute("x1", f1(x)); link.setAttribute("y1", f1(y));
-        link.setAttribute("x2", f1(cx + Math.cos(ang) * ro)); link.setAttribute("y2", f1(RING.cy + Math.sin(ang) * ro * k));
+        // línea fina hacia el borde del anillo en ese mismo ángulo (como en el vídeo)
+        const e = project((R + r + 0.12) * Math.cos(u), 0, (R + r + 0.12) * Math.sin(u));
+        link.setAttribute("x1", f1(p.x)); link.setAttribute("y1", f1(p.y));
+        link.setAttribute("x2", f1(e.x)); link.setAttribute("y2", f1(e.y));
         link.setAttribute("stroke-opacity", (lk * op).toFixed(2));
+        // estela
+        hist.push(p.x, p.y); if (hist.length > 28) hist.splice(0, 2);
+        let d = "";
+        for (let i = 0; i < hist.length; i += 2) d += `${i ? "L" : "M"}${f1(hist[i])} ${f1(hist[i + 1])}`;
+        trail.setAttribute("d", d);
+        trail.setAttribute("stroke-opacity", (0.55 * op).toFixed(2));
       });
-      // destello de captura en la corona
+      arena.__ring?.hit(uEnd);
       const fl = document.createElementNS(NS, "circle");
       fl.setAttribute("class", "orb-flash");
       fl.setAttribute("cx", f1(fx)); fl.setAttribute("cy", f1(fy));
@@ -199,6 +502,6 @@ export async function runRingObjects(ctl, svg, tween, reduceMotion) {
     } finally {
       g.remove();
     }
-    await wait(900 + Math.random() * 900);
+    await wait(800 + Math.random() * 900);
   }
 }

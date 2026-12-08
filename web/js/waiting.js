@@ -184,7 +184,7 @@ const DEFS = `<defs>${RING_DEFS}
 
 // ---------- título animado y la letra que se cae
 import { L } from "./i18n.js";
-import { RING_DEFS, RING_BACK, RING_FRONT, RING_ORBS, GIFT_HALO, runRingObjects } from "./ring.js";
+import { RING_DEFS, RING_BACK, RING_FRONT, RING_ORBS, GIFT_HALO, runRingObjects, mountRing } from "./ring.js";
 const TITLE = L("Parlay de hoy", "Today's Parlay");
 const TITLE_Y = 150;          // línea base del título (coordenadas del SVG)
 const WORK_LANE = 374;        // los de atrás pasan delante del regalo para ayudar
@@ -255,6 +255,9 @@ export function startArena(root) {
   if (!svg) return;
   const ctl = { stopped: false, svg, onFrame: null };
   current = ctl;
+  // Anillo WebGL (detrás y delante del regalo)
+  const arenaEl = svg.closest(".arena");
+  if (arenaEl) mountRing(arenaEl, reduceMotion);
   // Objetos deportivos que el anillo atrae (bucle propio, a la vez que las escenas de los jugadores)
   runRingObjects(ctl, svg, tween, reduceMotion).catch((e) => { if (e !== ABORT) console.warn("ring:", e); });
   const letters = buildTitle(svg);
@@ -618,18 +621,20 @@ export function giftArena(state = "locked", sports = []) {
   const back = RUNNERS.filter((r) => r.lane < 356), front = RUNNERS.filter((r) => r.lane >= 356).sort((a, b) => a.lane - b.lane);
   const label = state === "ready" ? L("Parlay listo: toca el regalo para abrirlo", "Parlay ready: tap the gift to open it") : L("La IA sigue analizando: el regalo se abrirá cuando haya un parlay", "The AI is still analyzing: the gift will open when there is a parlay");
   return `<div class="arena ${state}" role="img" aria-label="${label}" data-sports="${[...new Set(sports)].filter((x) => /^[a-z_]+$/.test(x)).join(",")}">
-    <svg viewBox="0 56 340 552" preserveAspectRatio="xMidYMid meet" class="arena-svg">${DEFS}
+    <svg viewBox="0 56 340 552" preserveAspectRatio="xMidYMid meet" class="arena-bg" aria-hidden="true">${DEFS}
       ${STADIUM}
       ${GRASS}
+    </svg>
+    ${RING_BACK}
+    <svg viewBox="0 56 340 552" preserveAspectRatio="xMidYMid meet" class="arena-svg">
       <g class="ttl"><text class="ttl-full" x="170" y="${TITLE_Y}" text-anchor="middle">${TITLE}</text></g>
-      ${RING_BACK}
       ${back.map(runnerSvg).join("")}
       ${GIFT_HALO}
       ${giftSvg}
-      ${RING_FRONT}
       ${front.map(runnerSvg).join("")}
       ${RING_ORBS}
     </svg>
+    ${RING_FRONT}
     ${state === "ready" ? `<div class="arena-hint">${L("¡Parlay listo! <b>Toca el regalo</b>", "Parlay ready! <b>Tap the gift</b>")}</div>` : ""}
   </div>`;
 }
