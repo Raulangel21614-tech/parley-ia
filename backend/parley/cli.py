@@ -64,7 +64,8 @@ def backfill(budget_s: int = 1500) -> None:
     rows = db.select("settings", {"key": "eq.backfill_state"})
     state = rows[0]["value"] if rows else {}
     oldest = (datetime.now(timezone.utc) - timedelta(days=cfg["backfill_days"])).date()
-    for league, L in LEAGUES.items():
+    # Primero las ligas por año (UFC): son pocas llamadas y no deben quedarse sin tiempo
+    for league, L in sorted(LEAGUES.items(), key=lambda kv: not kv[1].get("by_year")):
         if L.get("by_year"):  # UFC: un año completo por llamada, desde history_since hasta hoy
             done_years = set(state.get(f"{league}_years") or [])
             this_year = datetime.now(timezone.utc).year
