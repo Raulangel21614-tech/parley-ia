@@ -103,20 +103,47 @@ const sparkles = [[96, 214], [244, 206], [86, 300], [256, 296], [128, 182], [214
   .map(([x, y], i) => `<path class="spark" style="animation-delay:${(i * 0.17).toFixed(2)}s" d="M${x} ${y - 9}L${x + 2.2} ${y - 2.2}L${x + 9} ${y}L${x + 2.2} ${y + 2.2}L${x} ${y + 9}L${x - 2.2} ${y + 2.2}L${x - 9} ${y}L${x - 2.2} ${y - 2.2}Z" fill="#eaffd0"/>`).join("");
 
 const giftSvg = `
-  <ellipse class="gift-floor" cx="170" cy="356" rx="86" ry="11"/>
+  <ellipse class="gift-floor" cx="170" cy="358" rx="90" ry="11"/>
   <g class="gift-shake">
+    <!-- cuerpo: papel azul con lunares y estrellas doradas -->
+    <rect x="114" y="252" width="112" height="104" rx="5" fill="url(#boxg2)"/>
+    <rect x="114" y="252" width="112" height="104" rx="5" fill="url(#giftdots)"/>
+    <rect x="121" y="257" width="15" height="94" rx="5" fill="#fff" opacity=".08"/>
+    <rect x="114" y="252" width="112" height="16" fill="url(#lidshadow)"/>
+    <rect x="114" y="338" width="112" height="18" rx="5" fill="#000" opacity=".16"/>
+    <!-- cinta en cruz, satinada -->
+    <rect x="114" y="299" width="112" height="18" fill="url(#satinh)"/>
+    <path d="M114 299H226M114 317H226" stroke="#9c6500" stroke-width=".8" opacity=".7"/>
+    <rect x="161" y="252" width="18" height="104" fill="url(#satinv)"/>
+    <path d="M161 252V356M179 252V356" stroke="#9c6500" stroke-width=".8" opacity=".7"/>
+    <path class="glint" d="M128 270l1.3 3.4 3.4 1.3-3.4 1.3-1.3 3.4-1.3-3.4-3.4-1.3 3.4-1.3z" fill="#fff"/>
+    <path class="glint g2" d="M212 336l1 2.6 2.6 1-2.6 1-1 2.6-1-2.6-2.6-1 2.6-1z" fill="#fff"/>
     <g class="gift-lid2">
-      <path d="M170 226C156 206 136 202 134 214C132 226 152 228 170 226Z" fill="#ffc83d" stroke="#d99a00" stroke-width="1.2"/>
-      <path d="M170 226C184 206 204 202 206 214C208 226 188 228 170 226Z" fill="#ffc83d" stroke="#d99a00" stroke-width="1.2"/>
-      <rect x="106" y="226" width="128" height="28" rx="6" fill="url(#lidg)"/>
-      <rect x="161" y="226" width="18" height="28" fill="#ffc83d"/>
-      <rect x="110" y="229" width="120" height="3" rx="1.5" fill="#fff" opacity=".22"/>
-      <circle cx="170" cy="224" r="6" fill="#ffd966" stroke="#d99a00" stroke-width="1.2"/>
+      <!-- tapa -->
+      <rect x="106" y="226" width="128" height="28" rx="5" fill="url(#lidg2)"/>
+      <rect x="106" y="226" width="128" height="28" rx="5" fill="url(#giftdots)"/>
+      <rect x="109" y="228.5" width="122" height="3.5" rx="1.7" fill="#fff" opacity=".22"/>
+      <rect x="106" y="250" width="128" height="2.6" fill="#f2c230" opacity=".9"/>
+      <rect x="161" y="226" width="18" height="28" fill="url(#satinv)"/>
+      <!-- etiqueta colgando -->
+      <path d="M214 249c1 5 2 8 3.5 12" stroke="#f3e2b0" stroke-width="1" fill="none"/>
+      <g transform="rotate(-10 218 271)">
+        <path d="M210 262h16v18a2 2 0 0 1-2 2h-12a2 2 0 0 1-2-2z" fill="#fff6dc" stroke="#d8b25a" stroke-width="1"/>
+        <circle cx="218" cy="265.5" r="1.4" fill="#c9a24a"/>
+        <text x="218" y="279" text-anchor="middle" font-size="11" font-weight="900" fill="#c8102e" font-family="system-ui">?</text>
+      </g>
+      <!-- lazo: dos lazadas con pliegue, nudo y dos cintas colgando -->
+      <path d="M166 230L150 254L155.5 251L158 257.5L171 232Z" fill="url(#satinv)" stroke="#a96d00" stroke-width=".7"/>
+      <path d="M174 230L190 254L184.5 251L182 257.5L169 232Z" fill="url(#satinv)" stroke="#a96d00" stroke-width=".7"/>
+      <path d="M170 225C152 193 116 192 120 212C123 228 150 231 170 227Z" fill="url(#bowg)" stroke="#a96d00" stroke-width="1"/>
+      <path d="M170 226C158 210 137 205 131 211C134 220 152 226 170 227Z" fill="#a46a00" opacity=".55"/>
+      <path d="M124 208C128 199 141 199 152 205" stroke="#fff3b8" stroke-width="1.6" fill="none" stroke-linecap="round" opacity=".7"/>
+      <path d="M170 225C188 193 224 192 220 212C217 228 190 231 170 227Z" fill="url(#bowg)" stroke="#a96d00" stroke-width="1"/>
+      <path d="M170 226C182 210 203 205 209 211C206 220 188 226 170 227Z" fill="#a46a00" opacity=".55"/>
+      <path d="M190 204C200 199 212 200 216 207" stroke="#fff3b8" stroke-width="1.6" fill="none" stroke-linecap="round" opacity=".7"/>
+      <rect x="161.5" y="215" width="17" height="15" rx="6" fill="url(#knotg)" stroke="#a96d00" stroke-width="1"/>
+      <ellipse cx="167" cy="219.5" rx="3.5" ry="2" fill="#fff8d0" opacity=".7"/>
     </g>
-    <rect x="114" y="252" width="112" height="104" rx="6" fill="url(#boxg)"/>
-    <rect x="114" y="252" width="112" height="104" rx="6" fill="url(#stripes)"/>
-    <rect x="114" y="252" width="112" height="8" fill="#000" opacity=".25"/>
-    <rect x="161" y="252" width="18" height="104" fill="#ffc83d"/><rect x="161" y="252" width="5" height="104" fill="#fff" opacity=".25"/>
     <g class="lock">
       <path class="shackle" d="M156 300V286A14 14 0 0 1 184 286V300" fill="none" stroke-width="6.5" stroke-linecap="round"/>
       <rect class="lock-body" x="148" y="296" width="44" height="36" rx="7"/>
@@ -136,7 +163,14 @@ const DEFS = `<defs>
   <pattern id="stripes" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="14" fill="#fff" opacity=".05"/></pattern>
   <linearGradient id="turf" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#2f8a3a"/><stop offset=".35" stop-color="#27793a"/><stop offset="1" stop-color="#1a5a28"/></linearGradient>
   <linearGradient id="turf-fade" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".25"/><stop offset=".15" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".2"/></linearGradient>
-  <clipPath id="ladder-clip" clipPathUnits="userSpaceOnUse"><rect x="-200" y="0" width="740" height="240"/></clipPath>
+  <linearGradient id="boxg2" x1="0" x2="1"><stop offset="0" stop-color="#132a63"/><stop offset=".38" stop-color="#2b52b5"/><stop offset=".72" stop-color="#1e3d8c"/><stop offset="1" stop-color="#0f2152"/></linearGradient>
+  <linearGradient id="lidg2" x1="0" x2="1"><stop offset="0" stop-color="#1b3777"/><stop offset=".4" stop-color="#3a64cc"/><stop offset=".75" stop-color="#2a4ea6"/><stop offset="1" stop-color="#162d66"/></linearGradient>
+  <linearGradient id="lidshadow" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".4"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>
+  <linearGradient id="satinv" x1="0" x2="1"><stop offset="0" stop-color="#b97900"/><stop offset=".3" stop-color="#ffd84d"/><stop offset=".48" stop-color="#fff2b0"/><stop offset=".7" stop-color="#f2b705"/><stop offset="1" stop-color="#a66c00"/></linearGradient>
+  <linearGradient id="satinh" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#b97900"/><stop offset=".3" stop-color="#ffd84d"/><stop offset=".48" stop-color="#fff2b0"/><stop offset=".7" stop-color="#f2b705"/><stop offset="1" stop-color="#a66c00"/></linearGradient>
+  <radialGradient id="bowg" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#fff0a0"/><stop offset=".45" stop-color="#ffcf33"/><stop offset="1" stop-color="#d99600"/></radialGradient>
+  <radialGradient id="knotg" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#ffe680"/><stop offset=".6" stop-color="#f0b400"/><stop offset="1" stop-color="#b57a00"/></radialGradient>
+  <pattern id="giftdots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="5" cy="5" r="1.7" fill="#ffd54a" opacity=".55"/><path d="M16 12.5l.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9z" fill="#ffe27a" opacity=".6"/></pattern>  <clipPath id="ladder-clip" clipPathUnits="userSpaceOnUse"><rect x="-200" y="0" width="740" height="240"/></clipPath>
   ${RUNNERS.map((r) => gradients(r.id, TONES[r.tone])).join("")}
   <linearGradient id="box-sk" x1="0" x2="1"><stop offset="0" stop-color="#653a17"/><stop offset=".55" stop-color="#8d5524"/><stop offset=".8" stop-color="#b27846"/><stop offset="1" stop-color="#653a17"/></linearGradient>
   <linearGradient id="mma-sk" x1="0" x2="1"><stop offset="0" stop-color="#c48d66"/><stop offset=".55" stop-color="#e8b993"/><stop offset=".8" stop-color="#f6d6ba"/><stop offset="1" stop-color="#c48d66"/></linearGradient>
@@ -216,8 +250,8 @@ export function startArena(root) {
   const letters = buildTitle(svg);
   if (!letters) return; // sin medidas (no visible): se queda el título fijo
   // Cada ~10 s empieza una escena (si la anterior aún dura, 2 s después de que acabe).
-  // Casi siempre alguien espía el regalo; de vez en cuando hay broma o se cae una letra.
-  const ORDER = ["peek", "peek", "prank", "peek", "letter", "peek", "prank", "peek", "letter"];
+  // Se alternan: alguien espía el regalo, se cae una letra (y la suben con la escalera) o hay una broma.
+  const ORDER = ["peek", "letter", "prank", "peek", "letter"];
   (async () => {
     const wait = (ms) => tween(ctl, ms, () => {});
     await wait(4000);

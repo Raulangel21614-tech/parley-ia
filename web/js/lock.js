@@ -129,6 +129,7 @@ export function ensureUnlocked() {
     const ok = (await sha256(SALT + code)) === HASH;
     if (ok) {
       unlocked = true;
+      window.dispatchEvent(new Event("app-unlocked"));
       el.classList.add("ok");
       sub.textContent = "¡Bienvenido!";
       setTimeout(() => { el.classList.add("open"); doorSound(); }, 350);

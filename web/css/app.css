@@ -90,6 +90,9 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -.02em; margin: 0
   background: var(--surface); border: 1px solid var(--line); color: var(--text-2); text-decoration: none;
 }
 .icon-btn.active { color: var(--accent); }
+.top-actions { display: flex; gap: 8px; }
+button.icon-btn { font: inherit; cursor: pointer; padding: 0; }
+#music-btn.on { color: #ffc83d; }
 
 .view {
   max-width: 720px; margin: 0 auto;
@@ -479,6 +482,9 @@ body:has(.arena) .page-title { position: absolute; width: 1px; height: 1px; over
 .arena .runner.climb .elbow-b { animation: none !important; transform: rotate(-10deg) !important; }
 .arena .runner.reach .arm-f { animation: none !important; transform: rotate(-150deg) !important; }
 .arena .runner.reach .elbow-f { animation: none !important; transform: rotate(-5deg) !important; }
+.arena .glint { transform-box: fill-box; transform-origin: 50% 50%; animation: glint 2.8s ease-in-out infinite; }
+.arena .glint.g2 { animation-delay: -1.4s; }
+@keyframes glint { 0%, 100% { opacity: 0; transform: scale(.3); } 45%, 55% { opacity: .9; transform: scale(1.1); } }
 .arena .finger { display: none; }
 .arena .head { transform-box: fill-box; transform-origin: 50% 85%; }
 /* Dice que no: antebrazo arriba con el dedo, moviéndolo de lado a lado, y la cabeza también */

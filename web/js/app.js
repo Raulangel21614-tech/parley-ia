@@ -8,6 +8,7 @@ import { renderHistory } from "./views/history.js";
 import { renderStats } from "./views/stats.js";
 import { renderSettings } from "./views/settings.js";
 import { ensureUnlocked, relock } from "./lock.js";
+import * as music from "./music.js";
 
 const view = document.getElementById("view");
 
@@ -68,9 +69,29 @@ async function refreshStatus() {
   }
 }
 
+// Música de estadio de fondo (volumen bajo). Empieza al abrirse las puertas; botón 🔊 para silenciarla.
+const SPEAKER_ON = `<svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path fill="currentColor" d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.6 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="1.9" fill="none" stroke-linecap="round"/></svg>`;
+const SPEAKER_OFF = `<svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path fill="currentColor" d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 9.5l5 5m0-5-5 5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>`;
+function setupMusic() {
+  const btn = document.getElementById("music-btn");
+  const paint = () => {
+    const on = music.isEnabled();
+    btn.innerHTML = on ? SPEAKER_ON : SPEAKER_OFF;
+    btn.classList.toggle("on", on);
+    btn.setAttribute("aria-pressed", String(on));
+    btn.setAttribute("aria-label", on ? "Silenciar la música de fondo" : "Activar la música de fondo");
+  };
+  paint();
+  btn.addEventListener("click", () => { music.setEnabled(!music.isEnabled()); paint(); });
+  // iOS solo permite audio tras un toque: cada toque «despierta» el audio (sin sonar todavía)
+  for (const ev of ["touchend", "click", "keydown"]) document.addEventListener(ev, music.prime, { capture: true, passive: true });
+  window.addEventListener("app-unlocked", () => music.start());
+}
+
 async function boot() {
   // Contraseña cada vez que se entra; la app se carga detrás de las puertas.
   ensureUnlocked();
+  setupMusic();
   const params = new URLSearchParams(location.search);
   if (params.get("fixture") === "1") {
     await enableFixtureMode();
@@ -93,7 +114,7 @@ async function boot() {
   }, 60000);
   // Al salir de la app se cierran las puertas; al volver se pide la contraseña y se refresca la vista.
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") { relock(); return; }
+    if (document.visibilityState === "hidden") { relock(); music.pause(); return; }
     refreshStatus();
     if (!location.hash.startsWith("#/pred")) route();
   });
