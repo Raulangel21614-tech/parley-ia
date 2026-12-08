@@ -48,7 +48,7 @@ backend/             Python, se ejecuta en GitHub Actions
     validation.py    validación fuera de muestra contra el precio de Kalshi 2 h antes
     runner.py        publica parley diario / en vivo / "no hay parley"
   tests/             pruebas unitarias (fuentes y motor)
-.github/workflows/   publicación en GitHub Pages, ciclo constante cada ~10 min (se encadena solo; el cron de 15 min es respaldo), carga histórica diaria, validación semanal, pruebas
+.github/workflows/   publicación en GitHub Pages, ciclo constante cada ~5 min (se encadena solo; el cron de 15 min es respaldo), carga histórica diaria, validación semanal, pruebas
 supabase/schema.sql  tablas, seguridad (RLS) y funciones push
 supabase/002_data.sql  mercados, partidos, estadísticas, lesiones
 docs/SETUP.md        guía de puesta en marcha paso a paso

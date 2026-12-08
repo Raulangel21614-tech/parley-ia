@@ -61,7 +61,7 @@ Si algo falla, el registro dice qué corregir. El resultado también aparece en 
 En GitHub → **Actions**:
 1. *Pruebas* → *Run workflow*: pruebas automáticas, comprobación real de Kalshi/ESPN/MLB y una notificación de prueba.
 2. *Carga histórica* → *Run workflow*: descarga temporadas anteriores (se repite sola cada día; tarda varios días en completarse).
-3. *Ciclo de análisis* se ejecuta solo, de forma constante, cada ~10 min: cada ejecución lanza la siguiente (el horario de 15 min de GitHub queda de respaldo por si la cadena se corta). Puedes lanzarlo a mano; para pararlo, «Disable workflow».
+3. *Ciclo de análisis* se ejecuta solo, de forma constante, cada ~5 min: cada ejecución lanza la siguiente (el horario de 15 min de GitHub queda de respaldo por si la cadena se corta). Puedes lanzarlo a mano; para pararlo, «Disable workflow».
 4. *Validación de modelos* se ejecuta cada lunes. Lánzala a mano cuando la carga histórica tenga al menos unas semanas de partidos. **Mientras un modelo no pase esa validación, sus selecciones nunca salen en VERDE y no habrá parley diario.** Según el backtest del 7 dic 2026 (`docs/BACKTEST_ETAPA4.md`), ninguno la pasa todavía.
 
 ## 9. iPhone

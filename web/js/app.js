@@ -7,7 +7,7 @@ import { renderAnalysis } from "./views/analysis.js";
 import { renderHistory } from "./views/history.js";
 import { renderStats } from "./views/stats.js";
 import { renderSettings } from "./views/settings.js";
-import { ensureUnlocked } from "./lock.js";
+import { ensureUnlocked, relock } from "./lock.js";
 
 const view = document.getElementById("view");
 
@@ -28,13 +28,14 @@ const ROUTES = {
 };
 
 let renderToken = 0;
-async function route() {
+async function route(silent = false) {
   const [, name = "parlay", arg] = (location.hash || "#/parlay").split("/");
   const fn = ROUTES[name] || renderParlay;
   const nav = name === "wins" || name === "losses" ? "history" : name === "pred" ? "" : name;
   document.querySelectorAll("[data-nav]").forEach((a) => a.classList.toggle("active", a.dataset.nav === nav));
   const token = ++renderToken;
-  view.innerHTML = `<div class="skeleton"></div><div class="skeleton"></div>`;
+  const keepY = window.scrollY;
+  if (!silent) view.innerHTML = `<div class="skeleton"></div><div class="skeleton"></div>`;
   try {
     await fn(view, arg, () => token === renderToken);
   } catch (e) {
@@ -42,7 +43,9 @@ async function route() {
     console.error(e);
     view.innerHTML = `<div class="notice err">No se pudo cargar esta sección: ${esc(e.message)}</div>`;
   }
-  if (token === renderToken) { view.focus({ preventScroll: true }); window.scrollTo(0, 0); }
+  if (token !== renderToken) return;
+  if (silent) window.scrollTo(0, keepY);
+  else { view.focus({ preventScroll: true }); window.scrollTo(0, 0); }
 }
 
 /** Línea de estado en la cabecera: resume si las fuentes están al día. */
@@ -66,9 +69,8 @@ async function refreshStatus() {
 }
 
 async function boot() {
-  // Contraseña una vez al día (24 h en este dispositivo); la app se carga detrás de las puertas.
+  // Contraseña cada vez que se entra; la app se carga detrás de las puertas.
   ensureUnlocked();
-  setInterval(ensureUnlocked, 60000);
   const params = new URLSearchParams(location.search);
   if (params.get("fixture") === "1") {
     await enableFixtureMode();
@@ -77,13 +79,23 @@ async function boot() {
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
     navigator.serviceWorker.register("sw.js").catch((e) => console.warn("SW:", e));
   }
-  window.addEventListener("hashchange", route);
+  window.addEventListener("hashchange", () => route());
   await route();
   refreshStatus();
-  setInterval(refreshStatus, 120000);
-  // Al volver a la app, refrescar la vista actual (los datos pueden haber cambiado en el servidor).
+  setInterval(refreshStatus, 60000);
+  // Mantenerse al tanto de los juegos: cada minuto, con la app a la vista, se recargan en silencio
+  // (sin parpadeo ni mover el scroll) En vivo, Análisis, Historial y Estadísticas.
+  // «Parley» tiene su propio vigilante (no reinicia la escena del regalo); el detalle y Ajustes no se tocan.
+  setInterval(() => {
+    const name = (location.hash || "#/parlay").split("/")[1] || "parlay";
+    if (document.visibilityState === "visible" && !document.getElementById("lock") && !document.querySelector(".sheet")
+        && ["live", "analysis", "history", "wins", "losses", "stats"].includes(name)) route(true);
+  }, 60000);
+  // Al salir de la app se cierran las puertas; al volver se pide la contraseña y se refresca la vista.
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") { ensureUnlocked(); refreshStatus(); if (!location.hash.startsWith("#/pred")) route(); }
+    if (document.visibilityState === "hidden") { relock(); return; }
+    refreshStatus();
+    if (!location.hash.startsWith("#/pred")) route();
   });
 }
 boot();

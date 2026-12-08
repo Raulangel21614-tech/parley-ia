@@ -573,45 +573,73 @@ body:has(.arena) .page-title { position: absolute; width: 1px; height: 1px; over
   .arena .fc-nba, .arena .fc-box { transform: scaleX(-1); }
 }
 
-/* ---------- Cerradura de entrada: 4 cuadros + dos puertas ---------- */
+/* ---------- Cerradura de entrada: puertas coloniales de madera + 4 cuadros ---------- */
 body.locked-app { overflow: hidden; }
-.lock { position: fixed; inset: 0; z-index: 1000; perspective: 1600px; display: flex; align-items: center; justify-content: center; }
+.lock { position: fixed; inset: 0; z-index: 1000; perspective: 1600px; display: flex; align-items: center; justify-content: center; background: #0b0604; }
+.lock.open { background: transparent; transition: background .2s .1s; }
+/* Hoja de puerta: madera de nogal con veta */
 .door { position: absolute; top: 0; bottom: 0; width: 50.5%; overflow: hidden;
-  background: linear-gradient(90deg, #1a0d0f 0%, #2a1216 45%, #1f0e11 100%);
-  box-shadow: inset 0 0 0 1px rgba(255,255,255,.04), inset 0 0 60px rgba(0,0,0,.65);
-  transition: transform 1.3s cubic-bezier(.65,.02,.25,1), filter 1.3s ease; backface-visibility: hidden; }
-.door-l { left: 0; transform-origin: left center; border-right: 1px solid #000; }
-.door-r { right: 0; transform-origin: right center; border-left: 1px solid #000; background: linear-gradient(270deg, #1a0d0f 0%, #2a1216 45%, #1f0e11 100%); }
-.door-panel { position: absolute; left: 16%; right: 16%; border-radius: 6px;
-  background: linear-gradient(180deg, rgba(255,255,255,.035), rgba(0,0,0,.18));
-  box-shadow: inset 0 0 0 2px rgba(255,60,80,.16), inset 0 2px 0 rgba(255,255,255,.05), 0 1px 0 rgba(255,255,255,.04); }
-.door-panel.p1 { top: 7%; height: 38%; } .door-panel.p2 { top: 52%; height: 40%; }
-.knob { position: absolute; top: 50%; width: 14px; height: 14px; margin-top: -7px; border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #fff3c4, #d9a400 55%, #7a5a00); box-shadow: 0 2px 6px rgba(0,0,0,.6); }
-.door-l .knob { right: 14px; } .door-r .knob { left: 14px; }
-.lock.open .door-l { transform: rotateY(-108deg); filter: brightness(.55); }
-.lock.open .door-r { transform: rotateY(108deg); filter: brightness(.55); }
+  background:
+    repeating-linear-gradient(90deg, rgba(0,0,0,.10) 0 1px, transparent 1px 7px, rgba(255,214,160,.05) 7px 9px, transparent 9px 19px, rgba(0,0,0,.07) 19px 21px, transparent 21px 31px),
+    repeating-linear-gradient(87deg, rgba(0,0,0,.06) 0 2px, transparent 2px 43px),
+    linear-gradient(90deg, #3e2412 0%, #6b4124 30%, #7a4b2a 52%, #5c371d 78%, #3e2412 100%);
+  box-shadow: inset 0 0 0 5px #2a170a, inset 0 0 0 7px #8a5a34, inset 0 0 40px rgba(0,0,0,.55);
+  transition: transform 1.4s cubic-bezier(.65,.02,.25,1), filter 1.4s ease; backface-visibility: hidden; }
+.door-l { left: 0; transform-origin: left center; }
+.door-r { right: 0; transform-origin: right center; }
+.door-r { background:
+    repeating-linear-gradient(90deg, rgba(0,0,0,.10) 0 1px, transparent 1px 8px, rgba(255,214,160,.05) 8px 10px, transparent 10px 23px, rgba(0,0,0,.07) 23px 25px, transparent 25px 34px),
+    repeating-linear-gradient(93deg, rgba(0,0,0,.06) 0 2px, transparent 2px 41px),
+    linear-gradient(270deg, #3e2412 0%, #6b4124 30%, #7a4b2a 52%, #5c371d 78%, #3e2412 100%); }
+/* Tableros en relieve con molduras; el de arriba en arco (estilo colonial) */
+.door-panel { position: absolute; left: 15%; right: 15%;
+  background:
+    repeating-linear-gradient(0deg, rgba(0,0,0,.08) 0 1px, transparent 1px 9px, rgba(255,214,160,.05) 9px 11px, transparent 11px 26px),
+    linear-gradient(180deg, #7d4e2c, #5e3a1f);
+  box-shadow: 0 0 0 3px #2c180b, 0 0 0 6px #7a4c2b, 0 0 0 8px #3a2110,
+    inset 5px 5px 10px rgba(255,214,160,.16), inset -6px -6px 12px rgba(0,0,0,.45), inset 0 0 0 9px rgba(0,0,0,.12); }
+.door-panel.p1 { top: 6%; height: 25%; border-radius: 50% 50% 6px 6px / 34% 34% 6px 6px; }
+.door-panel.p2 { top: 37%; height: 29%; border-radius: 4px; }
+.door-panel.p3 { top: 72%; height: 21%; border-radius: 4px; }
+/* Bisagras de hierro forjado en el borde exterior */
+.hinge { position: absolute; height: 9px; width: 42%; border-radius: 0 6px 6px 0;
+  background: radial-gradient(circle at 18% 50%, #6b6b6b 0 1.6px, transparent 2px), radial-gradient(circle at 52% 50%, #6b6b6b 0 1.6px, transparent 2px), radial-gradient(circle at 86% 50%, #6b6b6b 0 1.6px, transparent 2px), linear-gradient(180deg, #2a2a2a, #111);
+  box-shadow: 0 2px 4px rgba(0,0,0,.6); }
+.hinge.h1 { top: 12%; } .hinge.h2 { top: 84%; }
+.door-l .hinge { left: 0; } .door-r .hinge { right: 0; transform: scaleX(-1); }
+/* Herraje de latón: placa con tirador y bocallave */
+.knob { position: absolute; top: 50%; width: 16px; height: 60px; margin-top: -30px; border-radius: 8px;
+  background: linear-gradient(90deg, #8a6416, #f1cf6a 45%, #b8891f 70%, #7a560f);
+  box-shadow: 0 3px 8px rgba(0,0,0,.6), inset 0 0 0 1px rgba(0,0,0,.25); }
+.knob::before { content: ""; position: absolute; left: 50%; top: 12px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff2c2, #d9a730 55%, #7a560f); box-shadow: 0 2px 4px rgba(0,0,0,.5); }
+.knob::after { content: ""; position: absolute; left: 50%; bottom: 12px; width: 4px; height: 10px; margin-left: -2px; border-radius: 2px 2px 1px 1px; background: #1a1006; }
+.door-l .knob { right: 12px; } .door-r .knob { left: 12px; }
+.lock.open .door-l { transform: rotateY(-108deg); filter: brightness(.5); }
+.lock.open .door-r { transform: rotateY(108deg); filter: brightness(.5); }
 
 .lock-ui { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 10px;
-  padding: 0 24px; transition: opacity .35s ease, transform .35s ease; }
+  padding: 18px 22px 22px; border-radius: 22px; background: rgba(18,10,5,.62); box-shadow: 0 10px 40px rgba(0,0,0,.55), inset 0 0 0 1px rgba(224,176,96,.18);
+  -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); transition: opacity .35s ease, transform .35s ease; }
 .lock.open .lock-ui { opacity: 0; transform: scale(.92); pointer-events: none; }
-.lock-logo { width: 64px; height: 64px; border-radius: 16px; box-shadow: 0 6px 24px rgba(255,40,60,.35); }
-.lock-title { font-size: 26px; font-weight: 800; color: #fff; }
-.lock-sub { font-size: 15px; color: #f2c9cd; min-height: 20px; }
-.pin { display: flex; gap: 12px; margin: 8px 0 14px; }
-.pin-box { width: 56px; height: 66px; border-radius: 14px; display: flex; align-items: center; justify-content: center;
-  font-size: 30px; font-weight: 800; color: #fff; background: rgba(0,0,0,.45);
-  border: 2px solid rgba(255,90,102,.45); transition: border-color .2s, box-shadow .2s, transform .15s; }
-.pin-box.filled { border-color: #ff5a66; box-shadow: 0 0 14px rgba(255,90,102,.45); transform: scale(1.04); }
+.lock-logo { width: 58px; height: 58px; border-radius: 15px; box-shadow: 0 6px 20px rgba(0,0,0,.5); }
+.lock-title { font-size: 25px; font-weight: 800; color: #fff6e6; text-shadow: 0 2px 6px rgba(0,0,0,.7); }
+.lock-sub { font-size: 15px; color: #f0d7aa; min-height: 20px; }
+.pin { display: flex; gap: 12px; margin: 6px 0 12px; }
+.pin-box { width: 54px; height: 64px; border-radius: 12px; display: flex; align-items: center; justify-content: center;
+  font-size: 30px; font-weight: 800; color: #fff6e6; background: rgba(0,0,0,.5);
+  border: 2px solid rgba(224,176,96,.4); transition: border-color .2s, box-shadow .2s, transform .15s; }
+.pin-box.filled { border-color: #e8b860; box-shadow: 0 0 14px rgba(232,184,96,.45); transform: scale(1.04); }
 .lock.ok .pin-box { border-color: #34d27b; box-shadow: 0 0 18px rgba(52,210,123,.7); color: #c9ffd9; }
 .lock.bad .pin { animation: pin-shake .5s; }
-.lock.bad .pin-box { border-color: #ff2d3d; }
+.lock.bad .pin-box { border-color: #ff2d3d; box-shadow: 0 0 14px rgba(255,45,61,.5); }
 @keyframes pin-shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-10px); } 40% { transform: translateX(9px); } 60% { transform: translateX(-6px); } 80% { transform: translateX(4px); } }
-.pad { display: grid; grid-template-columns: repeat(3, 72px); gap: 14px 22px; }
-.pad button { width: 72px; height: 72px; border-radius: 50%; border: 1px solid rgba(255,255,255,.1);
-  background: #2b171b; color: #fff; font-size: 28px; font-weight: 600; font-family: inherit;
+.pad { display: grid; grid-template-columns: repeat(3, 68px); gap: 12px 20px; }
+.pad button { width: 68px; height: 68px; border-radius: 50%; border: 1px solid rgba(224,176,96,.35);
+  background: linear-gradient(180deg, #3a2414, #24150a); color: #fff6e6; font-size: 27px; font-weight: 600; font-family: inherit;
+  box-shadow: inset 0 1px 0 rgba(255,214,160,.15), 0 3px 8px rgba(0,0,0,.4);
   -webkit-tap-highlight-color: transparent; transition: background .12s, transform .12s; }
-.pad button:active { background: rgba(255,90,102,.35); transform: scale(.94); }
-.pad .pad-del { background: none; border-color: transparent; font-size: 24px; }
-@media (max-height: 640px) { .pad { grid-template-columns: repeat(3, 62px); gap: 10px 18px; } .pad button { width: 62px; height: 62px; font-size: 24px; } .lock-logo { display: none; } }
+.pad button:active { background: #6b4124; transform: scale(.94); }
+.pad .pad-del { background: none; border-color: transparent; box-shadow: none; font-size: 24px; }
+@media (max-height: 640px) { .pad { grid-template-columns: repeat(3, 58px); gap: 9px 16px; } .pad button { width: 58px; height: 58px; font-size: 23px; } .lock-logo { display: none; } }
 @media (prefers-reduced-motion: reduce) { .door { transition: opacity .4s ease; } .lock.open .door-l, .lock.open .door-r { transform: none; opacity: 0; } }

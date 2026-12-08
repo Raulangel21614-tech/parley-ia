@@ -1,26 +1,35 @@
-// Cerradura de entrada: contraseña de 4 cifras, válida 24 h en ESTE dispositivo.
-// Al acertar, se abren dos puertas y aparece la app.
+// Cerradura de entrada: contraseña de 4 cifras CADA VEZ que se entra en la app
+// (al abrirla y al volver a ella desde otra app o desde la pantalla de inicio).
+// Al acertar, se abren dos puertas coloniales de madera y aparece la app.
 // OJO: es una cerradura de la interfaz, no seguridad fuerte: el código de la web es público.
 // Por eso aquí solo se guarda la huella SHA-256 (con sal) de la contraseña, nunca la contraseña.
 
-const KEY = "unlock_until";
-const DAY = 24 * 60 * 60 * 1000;
 const SALT = "parley-ia:";
 const HASH = "02c34c192ff49a5465b4a8550a71aaae488dc6f9f6cd90309612cbda35df3e46";
 const MAX_FAILS = 5, COOLDOWN = 30_000;
 
-export const isUnlocked = () => Number(localStorage.getItem(KEY) || 0) > Date.now();
+let unlocked = false; // solo en memoria: no se recuerda entre entradas
+localStorage.removeItem("unlock_until"); // restos de la versión que recordaba 24 h
 
 async function sha256(text) {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-const doorPanels = `<i class="door-panel p1"></i><i class="door-panel p2"></i><span class="knob"></span>`;
+const leaf = `<i class="door-panel p1"></i><i class="door-panel p2"></i><i class="door-panel p3"></i>
+  <i class="hinge h1"></i><i class="hinge h2"></i><span class="knob"></span>`;
 
-/** Muestra la cerradura si no hay un desbloqueo vigente. No hace nada si ya está abierta o visible. */
+/** Al salir de la app: cerrar las puertas ya (así al volver, y en el selector de apps, no se ve nada). */
+export function relock() {
+  unlocked = false;
+  const opening = document.getElementById("lock");
+  if (opening && opening.classList.contains("ok")) opening.remove(); // salió justo al acertar: cerrar de nuevo
+  ensureUnlocked();
+}
+
+/** Muestra la cerradura si la app no está abierta en esta entrada. */
 export function ensureUnlocked() {
-  if (isUnlocked() || document.getElementById("lock")) return;
+  if (unlocked || document.getElementById("lock")) return;
   const el = document.createElement("div");
   el.id = "lock";
   el.className = "lock";
@@ -28,10 +37,10 @@ export function ensureUnlocked() {
   el.setAttribute("aria-modal", "true");
   el.setAttribute("aria-label", "Introduce la contraseña");
   el.innerHTML = `
-    <div class="door door-l">${doorPanels}</div>
-    <div class="door door-r">${doorPanels}</div>
+    <div class="door door-l">${leaf}</div>
+    <div class="door door-r">${leaf}</div>
     <div class="lock-ui">
-      <img class="lock-logo" src="icons/icon.svg" alt="" width="64" height="64">
+      <img class="lock-logo" src="icons/icon.svg" alt="" width="58" height="58">
       <div class="lock-title">Parley IA</div>
       <div class="lock-sub" aria-live="polite">Introduce la contraseña</div>
       <div class="pin">${'<span class="pin-box"></span>'.repeat(4)}</div>
@@ -54,11 +63,15 @@ export function ensureUnlocked() {
     busy = true;
     const ok = (await sha256(SALT + code)) === HASH;
     if (ok) {
-      localStorage.setItem(KEY, String(Date.now() + DAY));
+      unlocked = true;
       el.classList.add("ok");
       sub.textContent = "¡Bienvenido!";
       setTimeout(() => el.classList.add("open"), 350);
-      setTimeout(() => { el.remove(); document.body.classList.remove("locked-app"); window.removeEventListener("keydown", onKey); }, 1900);
+      setTimeout(() => {
+        el.remove();
+        window.removeEventListener("keydown", onKey);
+        if (!document.getElementById("lock")) document.body.classList.remove("locked-app");
+      }, 2000);
       return;
     }
     fails++;
@@ -82,6 +95,7 @@ export function ensureUnlocked() {
     if (b) press(b.dataset.k);
   });
   function onKey(e) {
+    if (!el.isConnected) return;
     if (/^[0-9]$/.test(e.key)) press(e.key);
     else if (e.key === "Backspace") press("del");
   }

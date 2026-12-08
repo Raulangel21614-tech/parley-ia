@@ -1,6 +1,6 @@
 """Punto de entrada de las tareas programadas.
 
-  python -m parley.cli cycle       # cada ~10 min (GitHub Actions, se encadena solo)
+  python -m parley.cli cycle       # cada ~5 min (GitHub Actions, se encadena solo)
   python -m parley.cli backfill    # carga histórica incremental (diaria, con límite de tiempo)
   python -m parley.cli push-test   # envía una notificación de prueba
   python -m parley.cli check       # comprueba las fuentes sin tocar la base de datos
