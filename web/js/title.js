@@ -19,23 +19,39 @@ const GLYPHS = {
   S: { w: 10, d: "M10 0H3L0 3V5L3 7H7L10 9V11L7 14H0" },
   "'": { w: 2, d: "M1 0V4" },
 };
+// Tipografía B (demo): ancha, redondeada y hueca, como un tubo de neón (rejilla 12 × 14)
+const GLYPHS_B = {
+  P: { w: 12, d: "M0 14V2.5Q0 0 2.5 0H9.5Q12 0 12 2.5V5.5Q12 8 9.5 8H0" },
+  A: { w: 12, d: "M0 14V2.5Q0 0 2.5 0H9.5Q12 0 12 2.5V14M0 8H12" },
+  R: { w: 12, d: "M0 14V2.5Q0 0 2.5 0H9.5Q12 0 12 2.5V5.5Q12 8 9.5 8H0M7.5 8L12 14" },
+  L: { w: 11, d: "M0 0V11.5Q0 14 2.5 14H11" },
+  Y: { w: 12, d: "M0 0V4.5Q0 7 2.5 7H9.5Q12 7 12 4.5V0M6 7V14" },
+  D: { w: 12, d: "M0 0H8.5Q12 0 12 3.5V10.5Q12 14 8.5 14H0Z" },
+  E: { w: 11, d: "M11 0H2.5Q0 0 0 2.5V11.5Q0 14 2.5 14H11M0 7H8" },
+  H: { w: 12, d: "M0 0V14M12 0V14M0 7H12" },
+  O: { w: 12, d: "M2.5 0H9.5Q12 0 12 2.5V11.5Q12 14 9.5 14H2.5Q0 14 0 11.5V2.5Q0 0 2.5 0Z" },
+  T: { w: 12, d: "M0 0H12M6 0V14" },
+  S: { w: 12, d: "M12 0H2.5Q0 0 0 2.5V4.5Q0 7 2.5 7H9.5Q12 7 12 9.5V11.5Q12 14 9.5 14H0" },
+  "'": { w: 2, d: "M1 0V4" },
+};
 const GAP = 4.2, SPACE = 8;
 
 /** Marcado del título (va dentro del SVG de la escena). text en mayúsculas; cx, baseline y altura de letra. */
-export function futureTitle(text, cx, baseline, capH) {
+export function futureTitle(text, cx, baseline, capH, style = "a") {
+  const B = style === "b", GL = B ? GLYPHS_B : GLYPHS, GP = B ? 5.2 : GAP;
   const s = capH / 14;
   const chars = [...text.toUpperCase()];
   let w = 0;
-  chars.forEach((c, i) => { w += c === " " ? SPACE : (GLYPHS[c]?.w ?? 10) + (i < chars.length - 1 ? GAP : 0); });
+  chars.forEach((c, i) => { w += c === " " ? SPACE : (GL[c]?.w ?? 10) + (i < chars.length - 1 ? GP : 0); });
   let x = 0, paths = "";
   const boxes = [];
   for (const c of chars) {
     if (c === " ") { x += SPACE; continue; }
-    const g = GLYPHS[c];
-    if (!g) { x += 10 + GAP; continue; }
+    const g = GL[c];
+    if (!g) { x += 10 + GP; continue; }
     paths += `<path transform="translate(${x.toFixed(2)} 0)" d="${g.d}"/>`;
     boxes.push([x, g.w]);
-    x += g.w + GAP;
+    x += g.w + GP;
   }
   const x0 = cx - (w * s) / 2, y0 = baseline - capH;
   // Cajas de cada letra en coordenadas de la escena (para que la corriente las rodee)
@@ -49,12 +65,18 @@ export function futureTitle(text, cx, baseline, capH) {
         <animate attributeName="x2" values="${x0 + w * s - 80};${x0 + w * s + 300};${x0 + w * s - 80}" dur="6s" repeatCount="indefinite"/>
       </linearGradient>
     </defs>
-    <g transform="translate(${x0.toFixed(2)} ${y0.toFixed(2)}) scale(${s.toFixed(4)})" fill="none" stroke-linejoin="miter" stroke-linecap="square">
+    ${B ? `<g transform="translate(${x0.toFixed(2)} ${y0.toFixed(2)}) scale(${s.toFixed(4)})" fill="none" stroke-linejoin="round" stroke-linecap="round">
+      <g class="ft-glow2" stroke="#4f5dff" stroke-width="${(11 / s).toFixed(2)}">${paths}</g>
+      <g class="ft-glow" stroke="#4cc2ff" stroke-width="${(6.4 / s).toFixed(2)}">${paths}</g>
+      <g class="ft-core" stroke="url(#ft-grad)" stroke-width="${(4.4 / s).toFixed(2)}">${paths}</g>
+      <g class="ft-hollow" stroke="#070b26" stroke-width="${(1.9 / s).toFixed(2)}">${paths}</g>
+      <g class="ft-pulse" stroke="#9fe3ff" stroke-width="${(0.7 / s).toFixed(2)}" stroke-dasharray="3 9">${paths}</g>
+    </g>` : `<g transform="translate(${x0.toFixed(2)} ${y0.toFixed(2)}) scale(${s.toFixed(4)})" fill="none" stroke-linejoin="miter" stroke-linecap="square">
       <g class="ft-glow2" stroke="#5a6bff" stroke-width="${(10 / s).toFixed(2)}">${paths}</g>
       <g class="ft-glow" stroke="#59c8ff" stroke-width="${(5.2 / s).toFixed(2)}">${paths}</g>
       <g class="ft-core" stroke="url(#ft-grad)" stroke-width="${(3 / s).toFixed(2)}">${paths}</g>
       <g class="ft-hot" stroke="#fff" stroke-width="${(1 / s).toFixed(2)}">${paths}</g>
-    </g>
+    </g>`}
     <g class="ft-arcs"></g>
   </g>`;
 }
@@ -67,10 +89,12 @@ function jagged(ax, ay, bx, by, rough, depth, out) {
   jagged(ax, ay, mx, my, rough / 2, depth - 1, out);
   jagged(mx, my, bx, by, rough / 2, depth - 1, out);
 }
+const clampI = (v, a, b) => Math.max(a, Math.min(b, v));
 const ptsStr = (a) => { let s = ""; for (let i = 0; i < a.length; i += 2) s += `${a[i].toFixed(1)},${a[i + 1].toFixed(1)} `; return s; };
 
 /** Arranca la corriente del título. target(): {x, y} del punto del regalo donde caen los rayos. Devuelve stop(). */
-export function runTitleFx(svg, target, reduceMotion, onStrike) {
+export function runTitleFx(svg, target, reduceMotion, onStrike, opts = {}) {
+  const MULTI = opts.multi || 1, EVERY = opts.every || [4500, 10000];
   const root = svg.querySelector(".ftitle");
   if (!root) return () => {};
   const arcs = root.querySelector(".ft-arcs");
@@ -81,12 +105,12 @@ export function runTitleFx(svg, target, reduceMotion, onStrike) {
   const mk = (cls) => { const p = document.createElementNS(NS, "polyline"); p.setAttribute("class", cls); arcs.appendChild(p); return p; };
   const N_ARC = 4;
   const small = Array.from({ length: N_ARC }, () => [mk("fa-glow"), mk("fa-core")]);
-  const bolt = [mk("fb-glow"), mk("fb-core")], branch = [mk("fb-glow br"), mk("fb-core br")];
+  const sets = Array.from({ length: MULTI }, () => ({ bolt: [mk("fb-glow"), mk("fb-core")], branch: [mk("fb-glow br"), mk("fb-core br")], pts: null, delay: 0 }));
   const flash = document.createElementNS(NS, "ellipse");
   flash.setAttribute("class", "fb-flash"); flash.setAttribute("rx", "34"); flash.setAttribute("ry", "13");
   arcs.appendChild(flash);
   const life = new Array(N_ARC).fill(0);
-  let raf = 0, last = 0, nextBolt = performance.now() + 2500 + Math.random() * 2500, boltT = -1, boltPts = null, brPts = null, stopped = false;
+  let raf = 0, last = 0, nextBolt = performance.now() + 2500 + Math.random() * 2500, boltT = -1, stopped = false;
 
   const newArc = (k) => {
     // Corriente que salta entre dos letras vecinas o recorre el borde de una letra
@@ -114,20 +138,26 @@ export function runTitleFx(svg, target, reduceMotion, onStrike) {
     life[k] = 0.09 + Math.random() * 0.16;
   };
 
-  const newBolt = () => {
-    const [bx, bw] = boxes[Math.floor(Math.random() * boxes.length)];
+  const shapeBolt = (S, bi) => {
+    // Cada rayo sale de una letra distinta (repartidas por el título) y todos convergen en el regalo
+    const n = boxes.length, idx = MULTI === 1 ? Math.floor(Math.random() * n)
+      : clampI(Math.round(((bi + 0.5) / MULTI) * n - 0.5 + (Math.random() - 0.5) * (n / MULTI) * 0.8), 0, n - 1);
+    const [bx, bw] = boxes[idx];
     const t = target();
-    const ax = bx + bw / 2, ay = bot + 2, tx = t.x + (Math.random() * 2 - 1) * 14, ty = t.y;
-    boltPts = [ax, ay];
-    jagged(ax, ay, tx, ty, Math.abs(ty - ay) * 0.22, 6, boltPts);
+    const ax = bx + bw / 2, ay = bot + 2, tx = t.x + (Math.random() * 2 - 1) * 10, ty = t.y;
+    S.pts = [ax, ay];
+    jagged(ax, ay, tx, ty, Math.max(10, Math.hypot(tx - ax, ty - ay) * 0.2), 6, S.pts);
     // Rama que se separa a media altura
     const j = 2 * (8 + Math.floor(Math.random() * 30));
-    const sx = boltPts[j], sy = boltPts[j + 1];
-    brPts = [sx, sy];
-    jagged(sx, sy, sx + (Math.random() < 0.5 ? -1 : 1) * (18 + Math.random() * 26), sy + 26 + Math.random() * 24, 9, 4, brPts);
-    bolt.forEach((p) => p.setAttribute("points", ptsStr(boltPts)));
-    branch.forEach((p) => p.setAttribute("points", ptsStr(brPts)));
+    const sx = S.pts[j], sy = S.pts[j + 1];
+    const br = [sx, sy];
+    jagged(sx, sy, sx + (Math.random() < 0.5 ? -1 : 1) * (18 + Math.random() * 26), sy + 26 + Math.random() * 24, 9, 4, br);
+    S.bolt.forEach((p) => p.setAttribute("points", ptsStr(S.pts)));
+    S.branch.forEach((p) => p.setAttribute("points", ptsStr(br)));
     flash.setAttribute("cx", tx.toFixed(1)); flash.setAttribute("cy", ty.toFixed(1));
+  };
+  const newBolt = () => {
+    sets.forEach((S, bi) => { shapeBolt(S, bi); S.delay = bi === 0 ? 0 : 0.03 + Math.random() * 0.09; });
     boltT = 0;
     onStrike?.();
   };
@@ -152,23 +182,28 @@ export function runTitleFx(svg, target, reduceMotion, onStrike) {
     if (boltT >= 0) {
       boltT += dt;
       // Tres parpadeos en ~0,5 s
-      const a = boltT < 0.07 ? 1 : boltT < 0.12 ? 0.25 : boltT < 0.2 ? 0.95 : boltT < 0.26 ? 0.2 : boltT < 0.36 ? 0.8 : Math.max(0, 0.8 - (boltT - 0.36) * 5);
-      bolt[0].style.opacity = a * 0.7; bolt[1].style.opacity = a;
-      branch[0].style.opacity = a * 0.5; branch[1].style.opacity = a * 0.8;
-      flash.style.opacity = Math.min(1, a * 1.1);
-      if (boltT > 0.1 && boltT < 0.2 && Math.random() < 0.5) {   // re-encendido con otra forma
-        jagged(boltPts[0], boltPts[1], boltPts[boltPts.length - 2], boltPts[boltPts.length - 1], 18, 6, boltPts = [boltPts[0], boltPts[1]]);
-        bolt.forEach((p) => p.setAttribute("points", ptsStr(boltPts)));
+      const env = (bt) => bt < 0 ? 0 : bt < 0.07 ? 1 : bt < 0.12 ? 0.25 : bt < 0.2 ? 0.95 : bt < 0.26 ? 0.2 : bt < 0.36 ? 0.8 : Math.max(0, 0.8 - (bt - 0.36) * 5);
+      for (const S of sets) {
+        const a = env(boltT - S.delay);
+        S.bolt[0].style.opacity = a * 0.7; S.bolt[1].style.opacity = a;
+        S.branch[0].style.opacity = a * 0.5; S.branch[1].style.opacity = a * 0.8;
+        if (boltT - S.delay > 0.1 && boltT - S.delay < 0.2 && Math.random() < 0.5) {   // re-encendido con otra forma
+          const P0 = S.pts, n = P0.length;
+          S.pts = [P0[0], P0[1]];
+          jagged(P0[0], P0[1], P0[n - 2], P0[n - 1], 18, 6, S.pts);
+          S.bolt.forEach((p) => p.setAttribute("points", ptsStr(S.pts)));
+        }
       }
-      if (boltT > 0.6) {
+      flash.style.opacity = Math.min(1, env(boltT) * 1.1);
+      if (boltT > 0.75) {
         boltT = -1;
-        [...bolt, ...branch].forEach((p) => (p.style.opacity = 0));
+        sets.forEach((S) => [...S.bolt, ...S.branch].forEach((p) => (p.style.opacity = 0)));
         flash.style.opacity = 0;
-        nextBolt = now + 4500 + Math.random() * 5500;
+        nextBolt = now + EVERY[0] + Math.random() * (EVERY[1] - EVERY[0]);
       }
     }
   };
-  [...bolt, ...branch].forEach((p) => (p.style.opacity = 0));
+  sets.forEach((S) => [...S.bolt, ...S.branch].forEach((p) => (p.style.opacity = 0)));
   flash.style.opacity = 0;
   raf = requestAnimationFrame(loop);
   return () => { stopped = true; cancelAnimationFrame(raf); };

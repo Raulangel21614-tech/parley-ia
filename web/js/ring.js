@@ -439,7 +439,8 @@ export function mountRing(arena, reduceMotion, G = RING, extra = null) {
   };
   const ro = new ResizeObserver(() => { resize(); if (reduceMotion() && !ctl.stopped) draw(); });
   ro.observe(arena);
-  let last = 0, acc = 0, frames = 0, prevBoost = 0;
+  let last = 0, acc = 0, frames = 0, prevBoost = 0, locked = false, judged = 0;
+  const born = performance.now();
   const tick = (now) => {
     if (ctl.stopped) return;
     if (!arena.isConnected) { ctl.stop(); return; }
@@ -456,11 +457,16 @@ export function mountRing(arena, reduceMotion, G = RING, extra = null) {
     if (U.boost > 0.01 && prevBoost <= 0.01) U.hitS = 0;
     prevBoost = U.boost;
     draw();
-    if (dt < 100) { acc += dt; frames++; }
+    // Calidad estable (demo): el nivel solo se decide en los primeros segundos, con la escena en reposo;
+    // después queda fijo, para que la nitidez no cambie a mitad de la animación (ni al abrir el regalo).
+    const judging = !extra?.lockQuality || (!locked && U.boost < 0.01);
+    if (dt < 100 && judging) { acc += dt; frames++; }
     if (frames >= 90) {
       if (acc / frames > 24 && level < LEVELS.length - 1) { level++; resize(); }
+      else if (extra?.lockQuality && ++judged >= 2) locked = true;   // dos tandas seguidas a buen ritmo: se fija
       acc = 0; frames = 0;
     }
+    if (extra?.lockQuality && !locked && now - born > 9000) locked = true;
   };
   ctl.stop = () => {
     if (ctl.stopped) return;

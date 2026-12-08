@@ -136,9 +136,10 @@ export async function loadMatches() {
 }
 
 // ---------------------------------------------------------------- tarjetas (SVG)
-function timeLabel(ms) {
+function timeLabel(ms, ampm = false) {
   const d = new Date(ms), today = new Date();
-  const hm = d.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
+  const hm = ampm ? d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true })
+    : d.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
   const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const diff = Math.round((day(d) - day(today)) / 86400000);
   if (diff === 0) return `${L("HOY", "TODAY")} ${hm}`;
@@ -146,10 +147,37 @@ function timeLabel(ms) {
   return `${d.toLocaleDateString(locale, { weekday: "short" }).toUpperCase()} ${hm}`;
 }
 
-function statusLine(m) {
+function statusLine(m, ampm = false) {
   if (m.status === "live") return `● ${L("EN VIVO", "LIVE")}${m.detail ? " · " + m.detail.slice(0, 9) : ""}`;
   if (m.status === "final") return L("FINAL", "FINAL");
-  return timeLabel(m.start);
+  return timeLabel(m.start, ampm);
+}
+
+// Demo: el nodo ES la cápsula: los dos escudos enfrentados dentro, marcador o VS en el centro y la hora AM/PM.
+function podLogo(t, x) {
+  const ini = esc((t.abbr || "?").slice(0, 3));
+  return `<circle cx="${x}" cy="-5" r="12.5" fill="#0b1440" stroke="#4a63d8" stroke-width=".7"/>
+    <text x="${x}" y="-2.2" text-anchor="middle" font-size="7" font-weight="800" fill="#cfd6ff">${ini}</text>
+    ${t.logo ? `<image href="${esc(t.logo)}" x="${x - 11}" y="-16" width="22" height="22" preserveAspectRatio="xMidYMid meet" class="mlogo"/>` : ""}`;
+}
+function podMarkup(m) {
+  const col = STATUS_HEX[m.status];
+  const mid = m.status === "upcoming" || m.hs == null || m.as == null
+    ? `<text y="-2" text-anchor="middle" font-size="9" font-weight="800" fill="#9fb0ff" letter-spacing=".08em">VS</text>`
+    : `<text y="-1" text-anchor="middle" font-size="12.5" font-weight="900" fill="#fff">${esc(`${m.hs}–${m.as}`)}</text>`;
+  const icon = (SPORT_ICON[m.sport] || SPORT_ICON.other || "").replace(/^<svg[^>]*>|<\/svg>$/g, "");
+  return `<g class="mcard pod">
+      <rect class="pod-halo" x="-55" y="-29" width="110" height="58" rx="29" fill="none" stroke="${col}" stroke-width="5" opacity=".18"/>
+      <rect x="-52" y="-26" width="104" height="52" rx="26" fill="#060a24" fill-opacity=".9" stroke="${col}" stroke-width="1.4"/>
+      <rect x="-52" y="-26" width="104" height="52" rx="26" fill="url(#mcard-sheen)"/>
+      <rect class="pod-scan" x="-49" y="-23" width="98" height="46" rx="23" fill="none" stroke="#bfe4ff" stroke-width=".6" stroke-dasharray="14 160" opacity=".8"/>
+      ${podLogo(m.home, -30)}
+      ${podLogo(m.away, 30)}
+      ${mid}
+      <text y="17.5" text-anchor="middle" font-size="7" font-weight="800" fill="${col}" letter-spacing=".04em" class="${m.status === "live" ? "mlive" : ""}">${esc(statusLine(m, true))}</text>
+      <circle cx="0" cy="-26" r="6.5" fill="#060a24" stroke="${col}" stroke-width=".9"/>
+      <svg x="-4.3" y="-30.3" width="8.6" height="8.6" viewBox="0 0 32 32">${icon}</svg>
+    </g>`;
 }
 
 function logoMarkup(t, x) {
@@ -183,7 +211,11 @@ function cardMarkup(m) {
 const MAXV = 6000;
 
 /** Arranca el núcleo v2 en la escena. Devuelve { stop }. */
-export function startCore(arena, svg, reduceMotion) {
+export function startCore(arena, svg, reduceMotion, opts = {}) {
+  const demo = !!opts.demo;
+  // Onda luminosa que recorre el círculo interior cuando un rayo del título llega al regalo
+  let wave = -1;
+  arena.addEventListener("core-zap", () => { if (!reduceMotion()) wave = 0; });
   const host = arena.querySelector(".core-nodes");
   const statusEl = arena.querySelector(".core-status");
   let items = [], nodes = [];
@@ -201,7 +233,7 @@ export function startCore(arena, svg, reduceMotion) {
     nodes = list.map((m, i) => {
       const g = document.createElementNS(NS, "g");
       g.setAttribute("class", `mnode ${m.status}`);
-      g.innerHTML = cardMarkup(m);
+      g.innerHTML = demo ? podMarkup(m) : cardMarkup(m);
       g.querySelectorAll("image.mlogo").forEach((im) => im.addEventListener("error", () => im.remove(), { once: true }));
       // Tocar el partido abre su página en Kalshi (sin abrir el regalo que hay debajo)
       const card = g.querySelector(".mcard");
@@ -226,9 +258,12 @@ export function startCore(arena, svg, reduceMotion) {
     const order = [];
     for (const nd of nodes) {
       const i = nd.i, base = (Math.PI * 2 * i) / Math.max(n, 1);
-      const u = -Math.PI / 2 + base + ph * 0.06;                 // misma velocidad que la capa lenta del anillo
-      const ex = 1.56 + 0.05 * (i % 2), ez = 2.02 + 0.1 * ((i + 1) % 2);
-      const yN = 0.1 + 0.12 * (((i * 7) % 3) - 1) + 0.04 * Math.sin(ph * 0.9 + i * 2.1);
+      // demo: misma velocidad que la capa media del anillo, en una órbita inclinada (por detrás pasan por
+      // encima del regalo y por delante por debajo del anillo: nunca tapan la caja)
+      const u = -Math.PI / 2 + base + ph * (demo ? 0.10 : 0.06);
+      const ex = demo ? 1.58 : 1.56 + 0.05 * (i % 2), ez = demo ? 1.75 : 2.02 + 0.1 * ((i + 1) % 2);
+      const yN = demo ? 0.1 + 0.6 * Math.sin(u) + 0.03 * Math.sin(ph * 0.9 + i * 2.1)
+        : 0.1 + 0.12 * (((i * 7) % 3) - 1) + 0.04 * Math.sin(ph * 0.9 + i * 2.1);
       const N3 = [ex * Math.cos(u), yN, ez * Math.sin(u)];
       const ra = G.R + G.r + 0.03;
       const A3 = [ra * Math.cos(u), 0.06, ra * Math.sin(u)];
@@ -263,8 +298,8 @@ export function startCore(arena, svg, reduceMotion) {
       // destellos en los puntos de conexión y el nodo (esfera luminosa con halo)
       const fl = 0.55 + 0.45 * Math.sin(ph * 5 + i * 1.3);
       push(pA, 0.6, 0.9, 1.0, strike ? 1 : 0.55 * fl, strike ? 14 : 7);
-      push(pN, col[0], col[1], col[2], strike ? 0.75 : 0.42, strike ? 34 : 24);
-      push(pN, Math.min(1, col[0] + 0.3), Math.min(1, col[1] + 0.3), Math.min(1, col[2] + 0.3), 1, 9);
+      push(pN, col[0], col[1], col[2], strike ? 0.75 : 0.42, demo ? (strike ? 70 : 52) : strike ? 34 : 24);
+      if (!demo) push(pN, Math.min(1, col[0] + 0.3), Math.min(1, col[1] + 0.3), Math.min(1, col[2] + 0.3), 1, 9);
       nd.N = pN; nd.d = pN[2];
       order.push(nd);
     }
@@ -292,10 +327,45 @@ export function startCore(arena, svg, reduceMotion) {
         prev = p; prev2 = p2;
       }
     }
+    // --- onda de energía en el círculo interior (dos frentes desde atrás, donde cae el rayo, hasta delante)
+    if (wave >= 0) {
+      wave += dt;
+      const T = 1.15, t = Math.min(1, wave / T), rad = G.R - G.r + 0.03;
+      const u0 = Math.PI / 2, reach = Math.PI * (1 - Math.pow(1 - t, 2.2));
+      const fade = t < 0.85 ? 1 : 1 - (t - 0.85) / 0.15;
+      for (const dir of [-1, 1]) {
+        const K = 26, tail = 1.25;
+        let prev = null;
+        for (let k = 0; k <= K; k++) {
+          const f = k / K, uu = u0 + dir * Math.max(0, reach - tail * (1 - f));
+          const p = P(rad * Math.cos(uu), 0.012, rad * Math.sin(uu));
+          const a = fade * Math.pow(f, 1.6);
+          if (prev) { seg(prev, p, 0.55 + 0.45 * f, 0.85 + 0.15 * f, 1.0, a); seg([prev[0], prev[1] + 0.6, prev[2]], [p[0], p[1] + 0.6, p[2]], 0.6, 0.8, 1.0, a * 0.5); }
+          prev = p;
+        }
+        const head = P(rad * Math.cos(u0 + dir * reach), 0.012, rad * Math.sin(u0 + dir * reach));
+        push(head, 0.85, 0.95, 1.0, fade, 22);
+        push(head, 1, 1, 1, fade, 7);
+      }
+      // destello donde cae y donde se encuentran los dos frentes
+      if (t < 0.25) push(P(0, 0.02, rad), 0.8, 0.9, 1.0, 1 - t / 0.25, 46);
+      if (t > 0.8) push(P(0, 0.02, -rad), 0.85, 0.95, 1.0, fade, 40);
+      // todo el círculo interior se enciende un instante
+      const glow = 0.5 * Math.exp(-wave * 3);
+      if (glow > 0.02) {
+        let prev = null;
+        for (let k = 0; k <= 48; k++) {
+          const uu = (k / 48) * Math.PI * 2, p = P(rad * Math.cos(uu), 0.012, rad * Math.sin(uu));
+          if (prev) seg(prev, p, 0.6, 0.8, 1.0, glow);
+          prev = p;
+        }
+      }
+      if (wave > T) wave = -1;
+    }
     const nLines = nV;
     // halos eléctricos en el borde del anillo (puntos grandes y tenues que laten)
     for (let h = 0; h < 10; h++) {
-      const u = (h / 10) * Math.PI * 2 + ph * 0.06, a = 0.12 + 0.12 * Math.sin(ph * 2.3 + h * 1.7);
+      const u = (h / 10) * Math.PI * 2 + ph * (demo ? 0.10 : 0.06), a = 0.12 + 0.12 * Math.sin(ph * 2.3 + h * 1.7);
       push(P((G.R + G.r + 0.05) * Math.cos(u), 0, (G.R + G.r + 0.05) * Math.sin(u)), 0.45, 0.5, 1.0, a, 26);
     }
     // re-dibujar puntos tras líneas: los puntos de los hilos están mezclados; se separan por tipo
@@ -321,6 +391,13 @@ export function startCore(arena, svg, reduceMotion) {
     for (const nd of order) {
       if (!nd.N) continue;
       const [x, y, d, k] = nd.N;
+      if (demo) {   // la cápsula va sobre el propio nodo, con tamaño según la profundidad
+        const sc = clamp(0.62 + (k - 0.86) * 1.05, 0.6, 1.0);
+        const cx = clamp(x, 48, 292);
+        nd.card.setAttribute("transform", `translate(${cx.toFixed(1)} ${y.toFixed(1)}) scale(${sc.toFixed(3)})`);
+        nd.g.setAttribute("opacity", (0.55 + 0.45 * clamp((k - 0.86) / 0.38, 0, 1)).toFixed(2));
+        continue;
+      }
       const above = y < G.cy;
       const sc = clamp(0.84 + (k - 1) * 1.1, 0.8, 1.06);
       const off = 16 + 23 * sc;
@@ -337,7 +414,7 @@ export function startCore(arena, svg, reduceMotion) {
     if (key !== lastOrder) { lastOrder = key; for (const nd of sorted) host.appendChild(nd.g); }
   }
 
-  const ring = mountRing(arena, reduceMotion, G, { frame, stop: () => { stopped = true; clearInterval(timer); clearInterval(liveTimer); } });
+  const ring = mountRing(arena, reduceMotion, G, { lockQuality: demo, frame, stop: () => { stopped = true; clearInterval(timer); clearInterval(liveTimer); } });
   let stopped = false, timer = 0, liveTimer = 0;
   const setStatus = (html) => { if (statusEl) statusEl.innerHTML = html; };
   async function refresh() {

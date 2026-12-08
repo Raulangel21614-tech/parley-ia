@@ -761,3 +761,29 @@ body:has(.arena.core2) { background: #01020a; }
 .scanner.late .radar i { animation-duration: 6s; filter: hue-rotate(160deg); }
 .scanner.off .radar i { animation: none; opacity: .3; }
 @media (prefers-reduced-motion: reduce) { .scanner .radar i { animation: none; } }
+
+/* Demo: centro de control de IA deportiva */
+.arena .ai .ai-rot, .arena .ai .ai-sweep { transform-box: view-box; transform-origin: 170px 318px; }
+.arena .ai .ai-rot { animation: ai-rot 26s linear infinite; }
+.arena .ai .ai-rot.rev { animation-duration: 38s; animation-direction: reverse; }
+.arena .ai .ai-sweep { animation: ai-rot 7s linear infinite; }
+@keyframes ai-rot { from { transform: scaleY(.5) rotate(0deg) scaleY(2); } to { transform: scaleY(.5) rotate(360deg) scaleY(2); } }
+.arena .ai .ai-spin { animation: ai-spin 2.2s linear infinite; transform-box: view-box; }
+@keyframes ai-spin { to { transform: rotate(360deg); } }
+.arena .ai .ai-bar { fill: #4fb8ff; opacity: .55; transform-box: view-box; animation: ai-bar var(--t) ease-in-out var(--d) infinite alternate; }
+@keyframes ai-bar { from { opacity: .25; } to { opacity: .8; } }
+.arena .ai .ai-stream { animation: ai-stream 2.4s linear infinite; }
+.arena .ai .ai-stream.s2 { animation-duration: 3.6s; }
+@keyframes ai-stream { to { stroke-dashoffset: -48; } }
+.arena .ai .ai-scanline { animation: ai-scan 6.5s linear infinite; }
+@keyframes ai-scan { from { transform: translateY(0); } to { transform: translateY(420px); } }
+.arena .ai .ai-hexes { opacity: .5; }
+.arena .ai .ai-label { font-size: 6.4px; font-weight: 800; letter-spacing: .32em; fill: #8fd3ff; opacity: .75; }
+.arena .ftitle .ft-hollow { opacity: .92; }
+.arena .ftitle .ft-pulse { animation: ft-pulse 2.8s linear infinite; opacity: .9; }
+@keyframes ft-pulse { to { stroke-dashoffset: -24; } }
+.arena .mcard.pod .pod-scan { animation: pod-scan 3.2s linear infinite; }
+@keyframes pod-scan { to { stroke-dashoffset: -174; } }
+.arena .mcard.pod .pod-halo { animation: pod-halo 2.4s ease-in-out infinite alternate; }
+@keyframes pod-halo { from { opacity: .1; } to { opacity: .32; } }
+@media (prefers-reduced-motion: reduce) { .arena .ai *, .arena .ftitle .ft-pulse, .arena .mcard.pod * { animation: none !important; } }
