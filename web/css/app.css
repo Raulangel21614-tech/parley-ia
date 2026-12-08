@@ -436,10 +436,17 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; font-varian
 }
 
 /* ---------- Escena del parley: regalo con candado + 5 deportistas corriendo ---------- */
-.arena { position: relative; margin: 4px -6px 6px; border-radius: 22px; overflow: hidden;
-  background: linear-gradient(180deg, #151b29 0%, #121725 62%, #0d1119 62%, #0b0e15 100%); border: 1px solid rgba(255,255,255,.06); }
-.arena-svg { display: block; width: 100%; height: auto; max-height: 68vh; margin: 0 auto; }
-.arena.locked .sg { stop-color: #ff2d3d; } .arena.ready .sg { stop-color: #34d27b; }
+/* Pantalla completa: sin cuadro; el fondo de TODA la pantalla es negro con rojo difuminado
+   (verde difuminado cuando el parley está listo). */
+.arena { position: relative; margin: -6px -16px 0; display: flex; align-items: center; justify-content: center;
+  min-height: calc(100dvh - 250px - var(--safe-top) - var(--safe-bottom)); }
+.arena-svg { display: block; width: 100%; height: auto; max-height: calc(100dvh - 240px - var(--safe-top) - var(--safe-bottom)); }
+body:has(.arena) { transition: background .8s ease; background-attachment: scroll; min-height: 100dvh; }
+body:has(.arena.locked) { background:
+  radial-gradient(120% 70% at 50% 58%, rgba(220, 20, 40, .55) 0%, rgba(120, 8, 20, .35) 38%, rgba(0, 0, 0, 0) 72%), #000; }
+body:has(.arena.ready) { background:
+  radial-gradient(120% 70% at 50% 58%, rgba(30, 200, 100, .55) 0%, rgba(8, 110, 50, .35) 38%, rgba(0, 0, 0, 0) 72%), #000; }
+body:has(.arena) .topbar, body:has(.arena) .tabbar { background: rgba(0, 0, 0, .55); border-color: rgba(255, 255, 255, .06); }
 .arena-hint { position: absolute; left: 0; right: 0; bottom: 12px; text-align: center; font-size: 15px; color: #c9ffd9; text-shadow: 0 2px 8px #000; }
 .arena.ready { cursor: pointer; }
 .gift-floor { fill: #000; opacity: .45; }

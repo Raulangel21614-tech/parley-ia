@@ -146,8 +146,6 @@ export function giftArena(state = "locked") {
   const label = state === "ready" ? "Parley listo: toca el regalo para abrirlo" : "La IA sigue analizando: el regalo se abrirá cuando haya un parley";
   return `<div class="arena ${state}" role="img" aria-label="${label}">
     <svg viewBox="0 168 340 312" class="arena-svg">${DEFS}
-      <rect width="340" height="480" fill="url(#stageglow)"/>
-      <path d="M0 362H340" stroke="#fff" stroke-opacity=".05"/>
       ${back.map(runnerSvg).join("")}
       ${giftSvg}
       ${front.map(runnerSvg).join("")}
