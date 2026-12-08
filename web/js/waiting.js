@@ -263,7 +263,7 @@ export function startArena(root) {
   // Anillo WebGL (detrás y delante del regalo)
   const arenaEl = svg.closest(".arena");
   const v2 = arenaEl?.classList.contains("core2");
-  const isDemo = arenaMode === "demo";
+  const isDemo = v2;   // aprobado: el centro de control, los rayos múltiples y la onda van en la pantalla principal
   if (arenaEl && v2) startCore(arenaEl, svg, reduceMotion, { demo: isDemo });
   else if (arenaEl) mountRing(arenaEl, reduceMotion);
   // Objetos deportivos que el anillo atrae (en la v2 los sustituyen los nodos de partidos)
@@ -777,11 +777,11 @@ export function giftArena(state = "locked", sports = []) {
   const halo = v2 ? `<ellipse class="gift-halo" cx="170" cy="${gy}" rx="64" ry="54" fill="url(#gift-halo)"/>` : GIFT_HALO;
   return `<div class="arena ${state}${v2 ? " core2" : ""}" role="img" aria-label="${label}" data-sports="${[...new Set(sports)].filter((x) => /^[a-z_]+$/.test(x)).join(",")}">
     <svg viewBox="0 56 340 552" preserveAspectRatio="xMidYMid meet" class="arena-bg" aria-hidden="true">${DEFS}
-      ${arenaMode === "demo" ? AI_BG : v2 ? FUTURE_BG : `${STADIUM}${GRASS}`}
+      ${v2 ? AI_BG : `${STADIUM}${GRASS}`}
     </svg>
     ${RING_BACK}
     <svg viewBox="0 56 340 552" preserveAspectRatio="xMidYMid meet" class="arena-svg">
-      ${v2 ? (arenaMode === "demo" ? futureTitle(TITLE, 170, TITLE_Y - 6, 19, "b") : futureTitle(TITLE, 170, TITLE_Y - 4, 21)) : `<g class="ttl"><text class="ttl-full" x="170" y="${TITLE_Y}" text-anchor="middle">${TITLE}</text></g>`}
+      ${v2 ? futureTitle(TITLE, 170, TITLE_Y - 6, 19, "b") : `<g class="ttl"><text class="ttl-full" x="170" y="${TITLE_Y}" text-anchor="middle">${TITLE}</text></g>`}
       ${back.map(runnerSvg).join("")}
       ${halo}
       ${gift}
