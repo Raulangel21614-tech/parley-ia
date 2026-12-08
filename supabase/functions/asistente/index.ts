@@ -1,4 +1,4 @@
-// Función de servidor de la asistente deportiva (Supabase Edge Function).
+// Función de servidor de la asistente deportiva (Supabase Edge Function), «Nova».
 // - Guarda la clave de Gemini (secreto GEMINI_API_KEY): nunca llega al navegador.
 // - Fija aquí las reglas de la asistente y la lista de herramientas: el navegador no puede cambiarlas,
 //   así esta función no sirve como «IA gratis» para otra cosa.
