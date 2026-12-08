@@ -16,6 +16,71 @@ async function sha256(text) {
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+// ---------- sonidos (generados aquí mismo, sin archivos): «clic» por cifra y chirrido de puerta vieja.
+// iOS solo deja sonar audio tras un toque y lo silencia con el interruptor de silencio.
+let ac = null;
+function audio() {
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state === "suspended") ac.resume();
+  } catch { ac = null; }
+  return ac;
+}
+function playBuffer(buf, gain = 1) {
+  const src = ac.createBufferSource(), g = ac.createGain();
+  src.buffer = buf; g.gain.value = gain;
+  src.connect(g).connect(ac.destination);
+  src.start();
+}
+function clickSound() {
+  if (!audio()) return;
+  const sr = ac.sampleRate, n = Math.round(sr * 0.045), buf = ac.createBuffer(1, n, sr), d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    // golpecito de madera: tono corto que cae + chasquido de ruido
+    d[i] = (Math.sin(2 * Math.PI * (1900 - 9000 * t) * t) * Math.exp(-t * 140) + (Math.random() * 2 - 1) * Math.exp(-t * 900) * 0.5) * 0.55;
+  }
+  playBuffer(buf);
+}
+let creakBuf = null;
+function doorSound() {
+  if (!audio()) return;
+  if (!creakBuf) {
+    // Chirrido por «pega y suelta» (stick-slip): un tren de golpecitos de ritmo irregular que hace
+    // resonar la madera, más un pestillo al principio y un golpe sordo al final.
+    const sr = ac.sampleRate, dur = 1.9, n = Math.round(sr * dur);
+    creakBuf = ac.createBuffer(1, n, sr);
+    const d = creakBuf.getChannelData(0);
+    const modes = [[470, 260], [930, 340], [1610, 520], [2380, 700]]; // [Hz, amortiguación]
+    const pulse = (t0, amp) => {
+      const i0 = Math.round(t0 * sr), len = Math.round(sr * 0.03);
+      for (let k = 0; k < len && i0 + k < n; k++) {
+        const t = k / sr;
+        let s = 0;
+        for (const [f, dmp] of modes) s += Math.sin(2 * Math.PI * f * t) * Math.exp(-t * dmp);
+        d[i0 + k] += s * amp * 0.15;
+      }
+    };
+    // pestillo
+    for (let k = 0; k < sr * 0.04; k++) { const t = k / sr; d[k] += (Math.random() * 2 - 1) * Math.exp(-t * 180) * 0.5; }
+    let t = 0.12, rate = 28, drift = 0;
+    while (t < 1.55) {
+      drift += (Math.random() - 0.5) * 9;
+      drift = Math.max(-18, Math.min(30, drift));
+      rate = 34 + 26 * Math.sin(t * 5.1) + drift;           // el tono del chirrido sube y baja
+      const env = Math.min(1, (t - 0.12) / 0.15) * Math.min(1, (1.55 - t) / 0.3);
+      pulse(t, env * (0.6 + Math.random() * 0.5));
+      t += 1 / Math.max(12, rate);
+    }
+    // golpe sordo de la puerta al abrirse del todo
+    for (let k = 0; k < sr * 0.25; k++) {
+      const tt = k / sr, i = Math.round(1.6 * sr) + k;
+      if (i < n) d[i] += Math.sin(2 * Math.PI * 85 * tt) * Math.exp(-tt * 18) * 0.5;
+    }
+  }
+  playBuffer(creakBuf, 0.9);
+}
+
 const leaf = `<i class="door-panel p1"></i><i class="door-panel p2"></i><i class="door-panel p3"></i>
   <i class="hinge h1"></i><i class="hinge h2"></i><span class="knob"></span>`;
 
@@ -66,7 +131,7 @@ export function ensureUnlocked() {
       unlocked = true;
       el.classList.add("ok");
       sub.textContent = "¡Bienvenido!";
-      setTimeout(() => el.classList.add("open"), 350);
+      setTimeout(() => { el.classList.add("open"); doorSound(); }, 350);
       setTimeout(() => {
         el.remove();
         window.removeEventListener("keydown", onKey);
@@ -84,6 +149,7 @@ export function ensureUnlocked() {
   function press(k) {
     if (busy) return;
     if (Date.now() < blockedUntil) { sub.textContent = "Demasiados intentos. Espera 30 segundos."; return; }
+    clickSound();
     if (k === "del") code = code.slice(0, -1);
     else if (code.length < 4) code += k;
     paint();
