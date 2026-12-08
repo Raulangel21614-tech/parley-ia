@@ -45,23 +45,21 @@ const TOOLS = [{
   ],
 }];
 
-let modelCache: string | null = null;
-async function pickModel(key: string): Promise<string> {
+let modelsCache: string[] | null = null;
+// Medido el 8-dic-2026 con las reglas reales: los modelos «lite» eligen bien la herramienta en ~0,5 s;
+// los «flash» grandes tardaban 20-60 s en el plan gratuito. Si uno está saturado o sin cuota se usa el siguiente.
+const PREFERRED = ["gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-3.1-flash-lite", "gemini-3.6-flash"];
+async function pickModels(key: string): Promise<string[]> {
   const forced = Deno.env.get("GEMINI_MODEL");
-  if (forced) return forced;
-  if (modelCache) return modelCache;
-  // Se elige el modelo «flash» más reciente disponible para esta clave (los nombres cambian con el tiempo)
+  if (forced) return [forced];
+  if (modelsCache) return modelsCache;
   const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", { headers: { "x-goog-api-key": key } });
   const j = await r.json();
-  const ok = (j.models || []).filter((m: any) => (m.supportedGenerationMethods || []).includes("generateContent"))
+  const ok: string[] = (j.models || []).filter((m: any) => (m.supportedGenerationMethods || []).includes("generateContent"))
     .map((m: any) => String(m.name).replace(/^models\//, ""));
-  const ver = (n: string) => parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/) || [])[1] || "0");
-  const flash = ok.filter((n: string) => /^gemini-[\d.]+-flash$/.test(n)).sort((a: string, b: string) => ver(b) - ver(a));
-  const any = ok.filter((n: string) => /^gemini-[\d.]+-flash/.test(n) && !/image|tts|audio|live|lite/.test(n)).sort((a: string, b: string) => ver(b) - ver(a));
-  // Medido el 8-dic-2026 con esta clave gratuita: 3.6-flash responde en ~1 s; 3.8-flash tardaba ~60 s
-  const FAST = ["gemini-3.6-flash", "gemini-3.5-flash"];
-  modelCache = FAST.find((n) => ok.includes(n)) || flash[0] || any[0] || "gemini-flash-latest";
-  return modelCache;
+  const list = PREFERRED.filter((n) => ok.includes(n));
+  modelsCache = list.length ? list : ["gemini-flash-lite-latest"];
+  return modelsCache;
 }
 
 function cors(origin: string | null) {
@@ -80,24 +78,6 @@ Deno.serve(async (req) => {
   if (!origin || !ALLOWED.some((re) => re.test(origin))) return json({ error: "origen no permitido" }, 403, h);
   const key = Deno.env.get("GEMINI_API_KEY");
   if (!key) return json({ error: "sin_clave", message: "Falta configurar la clave de Gemini en el servidor" }, 503, h);
-  // DIAGNÓSTICO TEMPORAL: velocidad con las reglas reales de la asistente (no devuelve ninguna clave)
-  if (new URL(req.url).searchParams.get("diag") === "2") {
-    const out: any[] = [];
-    const models = ["gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-flash-lite-latest"];
-    const q = "¿Cuántos puntos ha hecho Stephen Curry en sus últimos 5 partidos? Muéstramelo en una gráfica.";
-    const jobs = models.flatMap((n) => ["minimal", "low"].map(async (lvl) => {
-      const t = Date.now();
-      const rr = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${n}:generateContent`, { method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": key }, signal: AbortSignal.timeout(60_000),
-        body: JSON.stringify({ systemInstruction: { parts: [{ text: SYSTEM }] }, contents: [{ role: "user", parts: [{ text: q }] }], tools: TOOLS,
-          generationConfig: { temperature: 0.35, maxOutputTokens: 2048, thinkingConfig: { thinkingLevel: lvl } } }) }).catch(() => null);
-      const jj = rr ? await rr.json().catch(() => ({})) : {};
-      const part = jj?.candidates?.[0]?.content?.parts?.find((p: any) => p.functionCall || p.text);
-      out.push({ n, lvl, status: rr?.status ?? "timeout", ms: Date.now() - t, did: part?.functionCall?.name || (part?.text || "").slice(0, 60) });
-    }));
-    await Promise.all(jobs);
-    return json({ out }, 200, h);
-  }
   const raw = await req.text();
   if (raw.length > MAX_BODY) return json({ error: "conversación demasiado larga: empieza una nueva" }, 413, h);
   let body: any;
@@ -105,28 +85,30 @@ Deno.serve(async (req) => {
   const contents = Array.isArray(body.contents) ? body.contents.slice(-40) : [];
   if (!contents.length) return json({ error: "sin mensajes" }, 400, h);
   const today = new Intl.DateTimeFormat("es-MX", { timeZone: "America/New_York", dateStyle: "full", timeStyle: "short" }).format(new Date());
-  const model = await pickModel(key).catch(() => "gemini-flash-latest");
-  // Razonamiento interno corto: la asistente responde rápido (los datos los ponen las herramientas, no el modelo)
-  const v = parseFloat((model.match(/gemini-(\d+(?:\.\d+)?)/) || [])[1] || "0");
-  const thinkingConfig = v >= 3 ? { thinkingLevel: "low" } : v >= 2.5 ? { thinkingBudget: 512 } : undefined;
+  const models = await pickModels(key).catch(() => ["gemini-flash-lite-latest"]);
   const payload = (tc: unknown) => JSON.stringify({
     systemInstruction: { parts: [{ text: `${SYSTEM}\nFecha y hora actual (Nueva York): ${today}.` }] },
     contents, tools: TOOLS,
     generationConfig: { temperature: 0.35, maxOutputTokens: 2048, ...(tc ? { thinkingConfig: tc } : {}) },
   });
-  const t0 = Date.now();
-  // Gemini a veces se queda colgado: cada intento tiene 25 s como máximo y se reintenta una vez
-  const call = (tc: unknown, ms = 25_000) => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+  // Cada intento tiene un máximo de 20 s (Gemini a veces se queda colgado); se prueba el siguiente modelo si falla
+  const call = (model: string, tc: unknown) => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, body: payload(tc),
-    signal: AbortSignal.timeout(ms),
+    signal: AbortSignal.timeout(20_000),
   }).catch(() => new Response(JSON.stringify({ error: { message: "Gemini tardó demasiado en responder" } }), { status: 504 }));
-  let r = await call(thinkingConfig);
-  if (r.status === 400 && thinkingConfig) r = await call(undefined);          // modelo sin esa opción
-  if (r.status >= 500) { await new Promise((ok) => setTimeout(ok, 500)); r = await call(v >= 3 ? { thinkingLevel: "minimal" } : thinkingConfig, 30_000); }   // fallo pasajero: un reintento
-  if (r.status === 504) return json({ error: "lento", message: "El motor de IA está tardando demasiado ahora mismo; prueba de nuevo en un momento" }, 504, h);
-  const j = await r.json().catch(() => ({}));
-  if (r.status === 429) return json({ error: "cuota", message: "Se alcanzó el límite gratuito de Gemini por ahora; prueba en unos minutos" }, 429, h);
-  if (!r.ok) return json({ error: "gemini", message: j?.error?.message || `Gemini respondió ${r.status}`, model }, 502, h);
+  const t0 = Date.now();
+  let r: Response | null = null, model = models[0];
+  for (const m of models.slice(0, 3)) {
+    model = m;
+    r = await call(m, { thinkingLevel: "low" });
+    if (r.status === 400) r = await call(m, undefined);   // modelo sin esa opción
+    if (r.ok || (r.status !== 429 && r.status < 500)) break;
+    if (Date.now() - t0 > 45_000) break;
+  }
+  const j = await r!.json().catch(() => ({}));
+  if (r!.status === 429) return json({ error: "cuota", message: "Se alcanzó el límite gratuito de Gemini por ahora; prueba en unos minutos" }, 429, h);
+  if (r!.status === 504) return json({ error: "lento", message: "El motor de IA está tardando demasiado ahora mismo; prueba de nuevo en un momento" }, 504, h);
+  if (!r!.ok) return json({ error: "gemini", message: j?.error?.message || `Gemini respondió ${r!.status}`, model }, 502, h);
   const cand = j.candidates?.[0];
   return json({ model, ms: Date.now() - t0, content: cand?.content || { role: "model", parts: [] }, finish: cand?.finishReason }, 200, h);
 });
