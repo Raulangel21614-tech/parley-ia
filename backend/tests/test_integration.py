@@ -159,12 +159,30 @@ def _bundle_and_evals(light="green"):
 
 def test_no_parlay_row_is_single_and_updated(fake, monkeypatch):
     store, _ = fake
-    bundle, evals = _bundle_and_evals(light="yellow")
+    bundle, evals = _bundle_and_evals(light="red")   # ni siquiera el criterio mínimo admite patas ROJAS
     msg = runner.run_parlay(evals, bundle, NOW)
     assert msg.startswith("sin parlay")
     runner.run_parlay(evals, bundle, NOW + timedelta(minutes=15))
     rows = store.data["parlays"]
-    assert len(rows) == 1 and rows[0]["status"] == "no_parlay" and "0 cumplen" in rows[0]["message"]
+    assert len(rows) == 1 and rows[0]["status"] == "no_parlay" and "0 VERDES y 0 AMARILLOS" in rows[0]["message"]
+
+
+def test_minimum_parlay_published_with_yellow_legs(fake, monkeypatch):
+    store, _ = fake
+    bundle, evals = _bundle_and_evals(light="yellow")
+    monkeypatch.setattr(kalshi, "market", lambda t: {"ticker": t, "status": "active"})
+    monkeypatch.setattr(kalshi, "orderbook", lambda t: {})
+    monkeypatch.setattr(kalshi, "execution_quote", lambda book, side, n, fm: {"filled": 100, "avg_price": 0.705, "fee": 1.47, "complete": True})
+    sent = []
+    import parley.push as push
+    monkeypatch.setattr(push, "send_all", lambda title, body, **k: sent.append((title, body)) or {"sent": 1})
+    msg = runner.run_parlay(evals, bundle, NOW)
+    assert msg.startswith("PARLAY PUBLICADO"), msg
+    [p] = store.data["parlays"]
+    assert p["status"] == "published"
+    reasoning = p["reasoning"] if isinstance(p["reasoning"], dict) else __import__("json").loads(p["reasoning"])
+    assert reasoning["tier"] == "minimum"
+    assert sent and "mínimo" in sent[0][0]
 
 
 def test_parlay_published_with_verified_book(fake, monkeypatch):
