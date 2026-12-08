@@ -54,7 +54,8 @@ export async function renderParlay(el, _arg, alive) {
     return;
   }
 
-  const revealed = localStorage.getItem(REVEAL_KEY) === parlay.id;
+  // En modo prueba la caja se muestra siempre (y no se guarda), para poder repetir la demo.
+  const revealed = !isFixtureMode() && localStorage.getItem(REVEAL_KEY) === parlay.id;
   if (!revealed && parlay.status === "published") {
     renderGift(el, parlay, legs);
   } else {
@@ -82,7 +83,7 @@ function renderGift(el, parlay, legs) {
   gift.addEventListener("click", () => {
     if (gift.dataset.busy) return;
     gift.dataset.busy = "1";
-    localStorage.setItem(REVEAL_KEY, parlay.id);
+    if (!isFixtureMode()) localStorage.setItem(REVEAL_KEY, parlay.id);
     gift.classList.add("opening");
     setTimeout(() => {
       gift.classList.remove("opening");
