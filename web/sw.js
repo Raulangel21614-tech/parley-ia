@@ -1,6 +1,6 @@
 // Service worker: caché del "app shell" + notificaciones push.
 // Los datos de Supabase NO se cachean: la app nunca muestra datos viejos como si fueran actuales.
-const VERSION = "v1";
+const VERSION = "v2";
 const SHELL = [
   "./", "index.html", "config.js", "manifest.webmanifest", "css/app.css",
   "js/app.js", "js/api.js", "js/util.js", "js/confetti.js", "js/push.js", "js/stats-math.js",
@@ -20,7 +20,9 @@ self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET" || url.origin !== self.location.origin) return; // API e imágenes externas: red directa
   // Red primero (para recibir actualizaciones), caché si no hay conexión.
   e.respondWith(
-    fetch(e.request).then((res) => {
+    // cache: "no-cache" → revalida siempre con el servidor (GitHub Pages manda max-age=600 y si no
+    // el iPhone podría seguir 10 min con la versión anterior).
+    fetch(e.request, { cache: "no-cache" }).then((res) => {
       const copy = res.clone();
       if (res.ok) caches.open(VERSION).then((c) => c.put(e.request, copy));
       return res;
