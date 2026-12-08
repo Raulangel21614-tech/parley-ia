@@ -5,6 +5,7 @@ import {
 } from "../util.js";
 import { confetti } from "../confetti.js";
 import { whistle } from "../whistle.js";
+import { waitingRoom, startWaitingClock } from "../waiting.js";
 
 const NO_PARLAY_TITLE = "LA IA SIGUE ANALIZANDO. TODAVÍA NO HAY DOS OPORTUNIDADES CON SUFICIENTE VALOR.";
 const NO_VALID_TITLE = "NO HAY DOS OPORTUNIDADES VÁLIDAS EN ESTE MOMENTO. LA IA SIGUE ANALIZANDO.";
@@ -30,7 +31,8 @@ export async function renderParlay(el, _arg, alive) {
     if (e instanceof NotConfigured) {
       el.innerHTML = header(null) + `
         <div class="notice info">El backend todavía no está conectado (ETAPA 3). Mientras tanto no se muestra ninguna selección: la app nunca inventa datos.</div>
-        ${emptyState(NO_PARLAY_TITLE, `Cuando el servidor esté configurado, el análisis se ejecutará automáticamente y aquí aparecerá el parley.${scanning}`, radarIcon)}`;
+        ${waitingRoom()}${emptyState(NO_PARLAY_TITLE, `Cuando el servidor esté configurado, el análisis se ejecutará automáticamente y aquí aparecerá el parley.${scanning}`)}`;
+      startWaitingClock(el);
       return;
     }
     throw e;
@@ -39,14 +41,16 @@ export async function renderParlay(el, _arg, alive) {
   const { parlay, legs } = data;
 
   if (!parlay) {
-    el.innerHTML = header(null) + emptyState(NO_PARLAY_TITLE, `Aún no se ha completado ningún análisis.${scanning}`, radarIcon);
+    el.innerHTML = header(null) + waitingRoom() + emptyState(NO_PARLAY_TITLE, `Aún no se ha completado ningún análisis.${scanning}`);
+    startWaitingClock(el);
     return;
   }
   if (parlay.status === "no_parlay") {
-    el.innerHTML = header(parlay) + emptyState(NO_VALID_TITLE,
+    el.innerHTML = header(parlay) + waitingRoom() + emptyState(NO_VALID_TITLE,
       `${parlay.message ? esc(parlay.message) + "<br><br>" : ""}
        Último análisis: ${esc(fmtDateTime(parlay.analyzed_at))}${isNum(parlay.candidates_count) ? ` · ${parlay.candidates_count} mercados evaluados` : ""}.
-       <br><a href="#/analysis" style="color:var(--accent)">Ver mercados analizados</a>${scanning}`, radarIcon);
+       <br><a href="#/analysis" style="color:var(--accent)">Ver mercados analizados</a>${scanning}`);
+    startWaitingClock(el);
     return;
   }
   // Integridad: un parley publicado debe tener exactamente dos patas.
