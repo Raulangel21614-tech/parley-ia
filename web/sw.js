@@ -1,4 +1,4 @@
-﻿// Service worker: cachÃ© del "app shell" + notificaciones push.
+// Service worker: caché del "app shell" + notificaciones push.
 // Los datos de Supabase NO se cachean: la app nunca muestra datos viejos como si fueran actuales.
 const VERSION = "v4";
 const SHELL = [
@@ -17,11 +17,11 @@ self.addEventListener("activate", (e) => {
 });
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
-  if (e.request.method !== "GET" || url.origin !== self.location.origin) return; // API e imÃ¡genes externas: red directa
-  // Red primero (para recibir actualizaciones), cachÃ© si no hay conexiÃ³n.
+  if (e.request.method !== "GET" || url.origin !== self.location.origin) return; // API e imágenes externas: red directa
+  // Red primero (para recibir actualizaciones), caché si no hay conexión.
   e.respondWith(
-    // cache: "no-cache" â†’ revalida siempre con el servidor (GitHub Pages manda max-age=600 y si no
-    // el iPhone podrÃ­a seguir 10 min con la versiÃ³n anterior).
+    // cache: "no-cache" → revalida siempre con el servidor (GitHub Pages manda max-age=600 y si no
+    // el iPhone podría seguir 10 min con la versión anterior).
     fetch(e.request, { cache: "no-cache" }).then((res) => {
       const copy = res.clone();
       if (res.ok) caches.open(VERSION).then((c) => c.put(e.request, copy));
@@ -35,7 +35,7 @@ self.addEventListener("push", (e) => {
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data && e.data.text() }; }
   const title = d.title || "Parley IA";
   e.waitUntil(self.registration.showNotification(title, {
-    body: d.body || "Tu parley de hoy estÃ¡ listo.",
+    body: d.body || "Tu parley de hoy está listo.",
     icon: "icons/icon-192.png",
     badge: "icons/icon-192.png",
     tag: d.tag || "parlay",
