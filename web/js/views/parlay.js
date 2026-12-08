@@ -43,12 +43,14 @@ export async function renderParlay(el, _arg, alive) {
   if (!parlay) {
     el.innerHTML = header(null) + giftArena("locked");
     startArena(el);
+    watchForParlay(el, alive, "none");
     return;
   }
   if (parlay.status === "no_parlay") {
     // Sin cartel: solo el regalo con el candado rojo (el detalle del análisis está en la pestaña Análisis)
     el.innerHTML = header(parlay) + giftArena("locked");
     startArena(el);
+    watchForParlay(el, alive, parlay.id + parlay.status);
     return;
   }
   // Integridad: un parley publicado debe tener exactamente dos patas.
@@ -64,6 +66,28 @@ export async function renderParlay(el, _arg, alive) {
   } else {
     renderCards(el, parlay, legs, false);
   }
+}
+
+// Con la app abierta en espera: cada minuto mira si ya hay parley y, si lo hay, pasa al regalo verde
+// sin recargar. Se para solo al cambiar de pestaña o cuando deja de verse el candado.
+function watchForParlay(el, alive, prevKey) {
+  if (isFixtureMode()) return;
+  const t = setInterval(async () => {
+    if (!alive() || !el.querySelector(".arena.locked")) { clearInterval(t); return; }
+    if (document.visibilityState !== "visible") return;
+    try {
+      const { parlay } = await getLatestParlay();
+      if (!alive() || !el.querySelector(".arena.locked")) return;
+      const key = parlay ? parlay.id + parlay.status : "none";
+      if (key !== prevKey && parlay && parlay.status !== "no_parlay") {
+        clearInterval(t);
+        await renderParlay(el, null, alive);
+      } else if (parlay) {
+        const meta = el.querySelector(".page-meta");
+        if (meta) meta.textContent = `Análisis ${ago(parlay.analyzed_at)}`;
+      }
+    } catch { /* sin conexión: se reintenta en el siguiente minuto */ }
+  }, 60000);
 }
 
 // ---------------- Caja de regalo ----------------

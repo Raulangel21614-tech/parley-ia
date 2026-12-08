@@ -1,25 +1,33 @@
 name: Ciclo de análisis
 
+# Ritmo constante: cada ejecución, al terminar, lanza la siguiente (unos 10 min después de empezar).
+# El horario de GitHub (cron) es poco fiable en la práctica (a veces pasa 1 h o más entre ejecuciones),
+# así que solo queda como respaldo: si la cadena se corta, el cron la vuelve a arrancar.
+# Para pararlo todo: GitHub → Actions → «Ciclo de análisis» → «Disable workflow».
+
 on:
   schedule:
-    - cron: "*/15 * * * *"   # GitHub puede retrasarlo 5-20 min en horas punta
+    - cron: "*/15 * * * *"
   workflow_dispatch: {}
 
 concurrency:
   group: cycle
-  cancel-in-progress: false
+  cancel-in-progress: false   # como mucho 1 en marcha + 1 en espera: las cadenas duplicadas se funden solas
 
 permissions:
   contents: read
+  actions: write   # solo para lanzar la siguiente ejecución de este mismo flujo
 
 jobs:
   cycle:
     runs-on: ubuntu-latest
-    timeout-minutes: 14
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: backend
     steps:
+      - name: Hora de inicio
+        run: echo "START=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
@@ -28,9 +36,18 @@ jobs:
           cache-dependency-path: backend/requirements.txt
       - run: pip install -r requirements.txt
       - name: Ejecutar ciclo
+        timeout-minutes: 12
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
           VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
         run: python -m parley.cli cycle
+      - name: Lanzar el siguiente ciclo (~10 min después del inicio de este)
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          wait=$(( START + 570 - $(date +%s) ))
+          if [ "$wait" -gt 0 ]; then sleep "$wait"; fi
+          gh workflow run cycle.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
