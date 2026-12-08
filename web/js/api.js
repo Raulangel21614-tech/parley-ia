@@ -17,7 +17,20 @@ export async function enableFixtureMode() {
 }
 export const isFixtureMode = () => fixtureMode;
 
-async function rest(path, { method = "GET", body } = {}) {
+// Lecturas: si la base de datos tarda demasiado (p. ej. justo mientras el servidor guarda un análisis)
+// se reintenta hasta 2 veces en lugar de mostrar el error en pantalla.
+async function rest(path, opts = {}) {
+  for (let attempt = 0; ; attempt++) {
+    try { return await restOnce(path, opts); }
+    catch (e) {
+      const retriable = (opts.method || "GET") === "GET" && e instanceof ApiError && (e.status === 0 || e.status >= 500);
+      if (!retriable || attempt >= 2) throw e;
+      await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
+    }
+  }
+}
+
+async function restOnce(path, { method = "GET", body } = {}) {
   if (!isConfigured()) throw new NotConfigured();
   const base = cfg().SUPABASE_URL.replace(/\/+$/, "");
   const key = cfg().SUPABASE_ANON_KEY;

@@ -128,22 +128,28 @@ def test_parlay_independent_events():
     assert best.decimal == pytest.approx(1 / 0.49)
 
 
-def test_parlay_same_event_uses_joint_simulation():
+def test_parlay_never_repeats_game():
+    # dos patas del mismo partido (aunque sean mercados distintos): nunca se combinan
     r = np.random.default_rng(0)
     x = r.random(20000)
-    ia, ib = x < 0.78, x < 0.77          # muy correlacionadas
-    best, _ = parlay.select([_ev("A", "e1", 0.70, 0.78, "e1", ia), _ev("B", "e1", 0.70, 0.77, "e1", ib)], RULES)
-    assert best.method == "joint_simulation"
-    assert best.joint > 0.78 * 0.77 + 0.1   # no se multiplica como si fueran independientes
-    assert best.correlation > 0.8
-
-
-def test_parlay_same_event_different_models_rejected():
-    a = _ev("A", "e1", 0.70, 0.78, "e1", np.ones(10, bool))
-    b = _ev("B", "e1", 0.70, 0.78, "player:p:e1", np.ones(10, bool))
+    a = _ev("A", "e1", 0.70, 0.78, "e1", x < 0.78)
+    b = _ev("B", "e1", 0.70, 0.77, "e1", x < 0.77)
     best, alts = parlay.select([a, b], RULES)
     assert best is None
-    assert any("correlación no estimable" in x["reason_rejected"] for x in alts)
+    assert any("mismo partido" in x["reason_rejected"] for x in alts)
+
+
+def test_parlay_never_repeats_team_or_player():
+    a, b = _ev("A", "e1", 0.70, 0.78), _ev("B", "e2", 0.70, 0.78)
+    a.market["matched_team_id"] = b.market["matched_team_id"] = "T1"
+    best, alts = parlay.select([a, b], RULES)
+    assert best is None and any("mismo equipo" in x["reason_rejected"] for x in alts)
+    a.market["matched_team_id"], b.market["matched_team_id"] = "T1", "T2"
+    a.market["matched_player_id"] = b.market["matched_player_id"] = "P1"
+    best, alts = parlay.select([a, b], RULES)
+    assert best is None and any("mismo jugador" in x["reason_rejected"] for x in alts)
+    b.market["matched_player_id"] = "P2"
+    assert parlay.select([a, b], RULES)[0] is not None
 
 
 def test_parlay_requires_two_greens():

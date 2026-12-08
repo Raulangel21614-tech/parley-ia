@@ -7,7 +7,7 @@ import { renderAnalysis } from "./views/analysis.js";
 import { renderHistory } from "./views/history.js";
 import { renderStats } from "./views/stats.js";
 import { renderSettings } from "./views/settings.js";
-import { ensureUnlocked, relock } from "./lock.js";
+import { ensureUnlocked, relock, askSettingsPin, settingsUnlocked, relockSettings } from "./lock.js";
 import * as music from "./music.js";
 import { L, applyStaticTexts } from "./i18n.js";
 
@@ -30,9 +30,23 @@ const ROUTES = {
 };
 
 let renderToken = 0;
+let lastRoute = "#/parlay";
 async function route(silent = false) {
   const [, name = "parlay", arg] = (location.hash || "#/parlay").split("/");
   const fn = ROUTES[name] || renderParlay;
+  // Configuración protegida con su propio PIN (engranaje). Si se cancela, se vuelve a donde estaba.
+  if (name === "settings" && !settingsUnlocked()) {
+    const token = ++renderToken;
+    const ok = await askSettingsPin();
+    if (token !== renderToken) return;
+    if (!ok) {
+      const back = lastRoute.startsWith("#/settings") ? "#/parlay" : lastRoute;
+      history.replaceState(null, "", back);
+      return route();
+    }
+  }
+  // Al salir de Configuración se vuelve a cerrar: el PIN se pide cada vez que se toca el engranaje.
+  if (name !== "settings") { lastRoute = location.hash || "#/parlay"; relockSettings(); }
   const nav = name === "wins" || name === "losses" ? "history" : name === "pred" ? "" : name;
   document.querySelectorAll("[data-nav]").forEach((a) => a.classList.toggle("active", a.dataset.nav === nav));
   const token = ++renderToken;
@@ -89,6 +103,13 @@ function setupMusic() {
   window.addEventListener("app-unlocked", () => music.start());
 }
 
+// Sin zoom con los dedos en el teléfono: iOS ignora «user-scalable=no», así que se cortan sus gestos.
+function blockZoom() {
+  for (const ev of ["gesturestart", "gesturechange", "gestureend"]) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+  document.addEventListener("touchmove", (e) => { if (e.touches.length > 1 || (e.scale && e.scale !== 1)) e.preventDefault(); }, { passive: false });
+  // El doble toque ya no hace zoom: lo impide «touch-action: pan-x pan-y» (app.css), sin frenar los toques rápidos del PIN.
+}
+
 async function boot() {
   // Contraseña cada vez que se entra; la app se carga detrás de las puertas.
   applyStaticTexts();
@@ -103,6 +124,11 @@ async function boot() {
     navigator.serviceWorker.register("sw.js").catch((e) => console.warn("SW:", e));
   }
   window.addEventListener("hashchange", () => route());
+  // Tocar la pestaña en la que ya estás la recarga (antes no hacía nada y parecía congelada).
+  document.querySelectorAll(".tabbar a").forEach((a) => a.addEventListener("click", () => {
+    if (a.getAttribute("href") === (location.hash || "#/parlay")) route();
+  }));
+  blockZoom();
   await route();
   refreshStatus();
   setInterval(refreshStatus, 60000);
@@ -116,7 +142,7 @@ async function boot() {
   }, 60000);
   // Al salir de la app se cierran las puertas; al volver se pide la contraseña y se refresca la vista.
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") { relock(); music.pause(); return; }
+    if (document.visibilityState === "hidden") { relock(); relockSettings(); music.pause(); return; }
     refreshStatus();
     if (!location.hash.startsWith("#/pred")) route();
   });

@@ -1,6 +1,6 @@
 // Service worker: caché del "app shell" + notificaciones push.
 // Los datos de Supabase NO se cachean: la app nunca muestra datos viejos como si fueran actuales.
-const VERSION = "v20";
+const VERSION = "v21";
 const SHELL = [
   "./", "index.html", "config.js", "manifest.webmanifest", "css/app.css",
   "js/app.js", "js/api.js", "js/util.js", "js/confetti.js", "js/whistle.js", "js/waiting.js", "js/lock.js", "js/music.js", "js/i18n.js","js/push.js", "js/stats-math.js",

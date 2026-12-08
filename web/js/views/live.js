@@ -1,6 +1,7 @@
 import { getLive, NotConfigured } from "../api.js";
 import { esc, pct, cents, signed, fmtTime, ago, lightBadge, sportOf, emptyState, STATUS_TXT, selectionTitle, avatar, wireImageFallbacks } from "../util.js";
 import { L } from "../i18n.js";
+import { dedupePlays } from "./analysis.js";
 
 export async function renderLive(el, _a, alive) {
   const head = `<div class="page-head"><div><div class="eyebrow">${L("Independientes del parlay", "Separate from the parlay")}</div><h1 class="page-title">${L("Oportunidades en vivo", "Live opportunities")}</h1></div></div>
@@ -13,8 +14,12 @@ export async function renderLive(el, _a, alive) {
     throw e;
   }
   if (!alive()) return;
-  const active = (rows || []).filter((r) => r.current_status === "active" && r.light !== "red");
-  const stale = (rows || []).filter((r) => !active.includes(r));
+  // Sin jugadas repetidas: una sola por partido + sujeto + tipo de mercado + lado (la de más valor)
+  const activeAll = (rows || []).filter((r) => r.current_status === "active" && r.light !== "red");
+  const active = dedupePlays(activeAll).map((x) => x.row);
+  const shownKeys = new Set(active.map((r) => [r.event_ticker || r.event_name, r.subject_name, r.market_type, r.side].join("|")));
+  const stale = dedupePlays((rows || []).filter((r) => !activeAll.includes(r)))
+    .map((x) => x.row).filter((r) => !shownKeys.has([r.event_ticker || r.event_name, r.subject_name, r.market_type, r.side].join("|")));
   if (!active.length) {
     el.innerHTML = head + emptyState(L("Sin oportunidades en vivo ahora mismo", "No live opportunities right now"), L("Ningún mercado en juego cumple los criterios de valor. La IA sigue vigilando los partidos.", "No in-play market meets the value criteria. The AI keeps watching the games.")) + list(stale, true);
     wireImageFallbacks(el);

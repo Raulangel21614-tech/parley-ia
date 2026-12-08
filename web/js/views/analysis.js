@@ -2,6 +2,26 @@ import { getLatestCandidates, NotConfigured } from "../api.js";
 import { esc, pct, cents, signed, fmtDateTime, lightBadge, sportIcon, sportOf, emptyState, marketTypeName, selectionTitle } from "../util.js";
 import { L } from "../i18n.js";
 
+// Filtros elegidos: se guardan fuera de la vista para que la recarga automática de cada minuto
+// no los devuelva a «Todos/Todo» (antes el filtro elegido se cambiaba solo).
+const state = { sport: "all", light: "all", q: "" };
+
+/** Una sola fila por jugada: mismo partido + mismo sujeto + mismo tipo de mercado + mismo lado
+ *  (p. ej. «gana por más de 6.5» y «por más de 7.5») → se queda la de mayor valor esperado. */
+export function dedupePlays(rows) {
+  const best = new Map();
+  for (const r of rows) {
+    const k = [r.event_ticker || r.event_name, r.subject_name, r.market_type, r.side].join("|");
+    const cur = best.get(k);
+    if (!cur) best.set(k, { row: r, extra: 0 });
+    else {
+      cur.extra++;
+      if ((r.ev_per_contract ?? -1) > (cur.row.ev_per_contract ?? -1)) cur.row = r;
+    }
+  }
+  return [...best.values()];
+}
+
 export async function renderAnalysis(el, _a, alive) {
   const head = (meta = "") => `<div class="page-head"><div><div class="eyebrow">${L("Mercados investigados", "Markets researched")}</div><h1 class="page-title">${L("Análisis", "Analysis")}</h1></div><div class="page-meta">${meta}</div></div>`;
   let data;
@@ -23,7 +43,8 @@ export async function renderAnalysis(el, _a, alive) {
     total = rows.length;
   }
   const titleOf = (r) => selectionTitle(r);
-  let fSport = "all", fLight = "all", q = "";
+  if (state.sport !== "all" && !sports.includes(state.sport)) state.sport = "all";
+  const on = (cond) => (cond ? ' class="on"' : "");
 
   el.innerHTML = head(`${L("Ejecución", "Run")}: ${esc(fmtDateTime(run_at))}`) + `
     <div class="kpis" style="margin-bottom:14px">
@@ -32,31 +53,34 @@ export async function renderAnalysis(el, _a, alive) {
       <div class="kpi"><div class="k">${L("Amarillos", "Yellow")}</div><div class="v" style="color:var(--yellow)">${counts.yellow}</div></div>
       <div class="kpi"><div class="k">${L("Rojos", "Red")}</div><div class="v" style="color:var(--red)">${counts.red}</div></div>
     </div>
-    <div class="seg" id="fs"><button data-v="all" class="on">${L("Todos", "All")}</button>${sports.map((s) => `<button data-v="${esc(s)}">${esc(sportOf(s).name)}</button>`).join("")}</div>
-    <div class="seg" id="fl"><button data-v="all" class="on">${L("Todo", "All")}</button><button data-v="green">${L("Verde", "Green")}</button><button data-v="yellow">${L("Amarillo", "Yellow")}</button><button data-v="red">${L("Rojo", "Red")}</button></div>
-    <label class="field"><input id="q" type="search" placeholder="${L("Buscar jugador, equipo o contrato", "Search player, team or contract")}" autocomplete="off"></label>
+    <div class="seg" id="fs"><button data-v="all"${on(state.sport === "all")}>${L("Todos", "All")}</button>${sports.map((s) => `<button data-v="${esc(s)}"${on(state.sport === s)}>${esc(sportOf(s).name)}</button>`).join("")}</div>
+    <div class="seg" id="fl">${[["all", L("Todo", "All")], ["green", L("Verde", "Green")], ["yellow", L("Amarillo", "Yellow")], ["red", L("Rojo", "Red")]].map(([v, t]) => `<button data-v="${v}"${on(state.light === v)}>${t}</button>`).join("")}</div>
+    <label class="field"><input id="q" type="search" placeholder="${L("Buscar jugador, equipo o contrato", "Search player, team or contract")}" autocomplete="off" value="${esc(state.q)}"></label>
     <div id="list"></div>`;
 
   const draw = () => {
-    const ql = q.toLowerCase();
-    const shown = rows.filter((r) => (fSport === "all" || r.sport === fSport) && (fLight === "all" || r.light === fLight) &&
-      (!ql || [r.subject_name, r.event_name, r.market_title, r.market_ticker].some((s) => String(s || "").toLowerCase().includes(ql))));
-    el.querySelector("#list").innerHTML = shown.length ? `<div class="rows">${shown.slice(0, 200).map((r) => `
+    const ql = state.q.toLowerCase();
+    const shown = dedupePlays(rows.filter((r) => (state.sport === "all" || r.sport === state.sport) && (state.light === "all" || r.light === state.light) &&
+      (!ql || [r.subject_name, r.event_name, r.market_title, r.market_ticker].some((s) => String(s || "").toLowerCase().includes(ql)))));
+    el.querySelector("#list").innerHTML = shown.length ? `<div class="rows">${shown.slice(0, 200).map(({ row: r, extra }) => `
       <div class="row">
         <span class="sport-ic">${sportIcon(r.sport)}</span>
         <div class="r-main">
           <div class="r-title">${esc(titleOf(r))}</div>
-          <div class="r-sub">${esc(r.competition || "")} · ${esc(marketTypeName(r.market_type))} · ${esc(fmtDateTime(r.event_start))}</div>
+          <div class="r-sub">${esc(r.competition || "")} · ${esc(marketTypeName(r.market_type))} · ${esc(fmtDateTime(r.event_start))}${extra ? ` · ${L(`+${extra} línea(s) parecida(s) ocultas`, `+${extra} similar line(s) hidden`)}` : ""}</div>
           ${r.reject_reason ? `<div class="r-sub" style="color:var(--text-2)">${esc(r.reject_reason)}</div>` : ""}
         </div>
         <div class="r-right">${lightBadge(r.light)}<div style="margin-top:4px">${cents(r.price_ask)} · ${L("IA", "AI")} ${pct(r.model_prob, 0)}</div><div class="${r.ev_per_contract >= 0 ? "pos" : "neg"}">${signed(r.ev_per_contract, 1, 100, "¢")}</div></div>
       </div>`).join("")}</div>${shown.length > 200 ? `<p class="faint">${L(`Mostrando 200 de ${shown.length}.`, `Showing 200 of ${shown.length}.`)}</p>` : ""}` : `<p class="faint">${L("Ningún mercado coincide con el filtro.", "No market matches the filter.")}</p>`;
   };
-  const seg = (id, set) => el.querySelectorAll(`#${id} button`).forEach((b) => b.addEventListener("click", () => {
-    set(b.dataset.v); el.querySelectorAll(`#${id} button`).forEach((x) => x.classList.toggle("on", x === b)); draw();
+  // Cada grupo de botones es independiente: el de deporte solo cambia el deporte y el de color solo el color.
+  const seg = (id, key) => el.querySelectorAll(`#${id} button`).forEach((b) => b.addEventListener("click", () => {
+    state[key] = b.dataset.v;
+    el.querySelectorAll(`#${id} button`).forEach((x) => x.classList.toggle("on", x === b));
+    draw();
   }));
-  seg("fs", (v) => (fSport = v));
-  seg("fl", (v) => (fLight = v));
-  el.querySelector("#q").addEventListener("input", (e) => { q = e.target.value; draw(); });
+  seg("fs", "sport");
+  seg("fl", "light");
+  el.querySelector("#q").addEventListener("input", (e) => { state.q = e.target.value; draw(); });
   draw();
 }

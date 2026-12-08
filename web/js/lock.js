@@ -170,3 +170,89 @@ export function ensureUnlocked() {
   }
   window.addEventListener("keydown", onKey);
 }
+
+// ---------- PIN de Configuración (engranaje): otro código de 4 cifras, aparte del de entrada.
+// Se pide cada vez que se abre Configuración (al salir de ella o de la app se vuelve a cerrar).
+// Igual que arriba: cerradura de la interfaz, solo se guarda la huella SHA-256 (con sal), nunca el código.
+const SETTINGS_SALT = "parley-ia-ajustes:";
+const SETTINGS_HASH = "1403aeeb7eeb19f6d4bbba268eb36362d9c7e4075817ded63f55d429eb9c0054";
+let settingsOk = false;
+export const settingsUnlocked = () => settingsOk;
+export function relockSettings() {
+  settingsOk = false;
+  document.getElementById("pin-gate")?.dispatchEvent(new Event("cancel-gate"));
+}
+
+/** Pide el PIN de Configuración. Devuelve true si se acierta, false si se cancela. */
+export function askSettingsPin() {
+  if (settingsOk) return Promise.resolve(true);
+  document.getElementById("pin-gate")?.dispatchEvent(new Event("cancel-gate"));
+  return new Promise((resolve) => {
+    const el = document.createElement("div");
+    el.id = "pin-gate";
+    el.className = "pin-gate";
+    el.setAttribute("role", "dialog");
+    el.setAttribute("aria-modal", "true");
+    el.setAttribute("aria-label", L("PIN de Configuración", "Settings PIN"));
+    el.innerHTML = `
+      <div class="lock-ui">
+        <div class="gate-icon" aria-hidden="true">⚙️</div>
+        <div class="lock-title">${L("Configuración", "Settings")}</div>
+        <div class="lock-sub" aria-live="polite">${L("Introduce el PIN de ajustes", "Enter the settings PIN")}</div>
+        <div class="pin">${'<span class="pin-box"></span>'.repeat(4)}</div>
+        <div class="pad">
+          ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button type="button" data-k="${n}">${n}</button>`).join("")}
+          <button type="button" data-k="cancel" class="pad-del pad-cancel">${L("Cancelar", "Cancel")}</button><button type="button" data-k="0">0</button>
+          <button type="button" data-k="del" class="pad-del" aria-label="${L("Borrar", "Delete")}">⌫</button>
+        </div>
+      </div>`;
+    document.body.appendChild(el);
+    const boxes = [...el.querySelectorAll(".pin-box")];
+    const sub = el.querySelector(".lock-sub");
+    let code = "", busy = false, fails = 0, blockedUntil = 0, done = false;
+    const paint = () => boxes.forEach((b, i) => { b.textContent = code[i] ? "•" : ""; b.classList.toggle("filled", i < code.length); });
+    const finish = (ok) => {
+      if (done) return;
+      done = true;
+      window.removeEventListener("keydown", onKey);
+      if (ok) { el.classList.add("ok"); setTimeout(() => el.remove(), 250); } else el.remove();
+      resolve(ok);
+    };
+    el.addEventListener("cancel-gate", () => finish(false));
+    async function check() {
+      busy = true;
+      if ((await sha256(SETTINGS_SALT + code)) === SETTINGS_HASH) {
+        settingsOk = true;
+        sub.textContent = L("Correcto", "Correct");
+        finish(true);
+        return;
+      }
+      fails++;
+      el.classList.add("bad");
+      if (fails >= MAX_FAILS) { blockedUntil = Date.now() + COOLDOWN; fails = 0; sub.textContent = L("Demasiados intentos. Espera 30 segundos.", "Too many attempts. Wait 30 seconds."); }
+      else sub.textContent = L("PIN incorrecto", "Wrong PIN");
+      setTimeout(() => { el.classList.remove("bad"); code = ""; paint(); busy = false; }, 600);
+    }
+    function press(k) {
+      if (k === "cancel") { finish(false); return; }
+      if (busy) return;
+      if (Date.now() < blockedUntil) { sub.textContent = L("Demasiados intentos. Espera 30 segundos.", "Too many attempts. Wait 30 seconds."); return; }
+      clickSound();
+      if (k === "del") code = code.slice(0, -1);
+      else if (code.length < 4) code += k;
+      paint();
+      if (code.length === 4) check();
+    }
+    el.querySelector(".pad").addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-k]");
+      if (b) press(b.dataset.k);
+    });
+    function onKey(e) {
+      if (!el.isConnected || document.getElementById("lock")) return;
+      if (/^[0-9]$/.test(e.key)) press(e.key);
+      else if (e.key === "Backspace") press("del");
+      else if (e.key === "Escape") press("cancel");
+    }
+    window.addEventListener("keydown", onKey);
+  });
+}

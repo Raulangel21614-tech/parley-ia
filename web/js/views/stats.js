@@ -3,6 +3,10 @@ import { esc, pct, dec, signed, fmtDate, sportOf, emptyState, marketTypeName } f
 import { summarize, brier, calibration, withinDays, groupBy, parlayRecord, MIN_BRIER_N } from "../stats-math.js";
 import { L } from "../i18n.js";
 
+// Opción elegida (Parlay diario / En vivo / Todo): fuera de la vista para que la recarga automática
+// de cada minuto no la devuelva sola a «Parlay diario».
+const state = { kind: "parlay_leg" };
+
 export async function renderStats(el, _a, alive) {
   const head = `<div class="page-head"><div><div class="eyebrow">${L("Rendimiento verificable", "Verifiable performance")}</div><h1 class="page-title">${L("Estadísticas", "Stats")}</h1></div></div>`;
   let preds, metrics;
@@ -13,15 +17,16 @@ export async function renderStats(el, _a, alive) {
     throw e;
   }
   if (!alive()) return;
-  el.innerHTML = head + `<div class="seg" id="kind"><button data-k="parlay_leg" class="on">${L("Parlay diario", "Daily parlay")}</button><button data-k="live">${L("En vivo", "Live")}</button><button data-k="all">${L("Todo", "All")}</button></div><div id="body"></div>`;
+  el.innerHTML = head + `<div class="seg" id="kind">${[["parlay_leg", L("Parlay diario", "Daily parlay")], ["live", L("En vivo", "Live")], ["all", L("Todo", "All")]].map(([k, t]) => `<button data-k="${k}"${state.kind === k ? ' class="on"' : ""}>${t}</button>`).join("")}</div><div id="body"></div>`;
   const draw = (kind) => {
     const set = kind === "all" ? preds : preds.filter((p) => p.kind === kind);
     el.querySelector("#body").innerHTML = body(set, kind, metrics || []);
   };
   el.querySelectorAll("#kind button").forEach((b) => b.addEventListener("click", () => {
-    el.querySelectorAll("#kind button").forEach((x) => x.classList.toggle("on", x === b)); draw(b.dataset.k);
+    state.kind = b.dataset.k;
+    el.querySelectorAll("#kind button").forEach((x) => x.classList.toggle("on", x === b)); draw(state.kind);
   }));
-  draw("parlay_leg");
+  draw(state.kind);
 }
 
 const kpi = (k, v, s = "") => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
