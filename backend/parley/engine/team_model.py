@@ -1,7 +1,8 @@
 """Modelos de equipo: ratings ofensivos/defensivos con decaimiento temporal + simulación Monte Carlo.
 
 * 'normal'  (NBA, NFL): puntos de cada equipo ~ normal bivariante. Ratings por mínimos cuadrados ponderados con ridge.
-* 'poisson' (NHL, fútbol, MLB): goles/carreras ~ Poisson (MLB: binomial negativa). Ratings por regresión de Poisson
+* 'fight' (UFC): Elo + logística por peleador, ver fight_model.py.
+* 'poisson' (fútbol, MLB): goles/carreras ~ Poisson (MLB: binomial negativa). Ratings por regresión de Poisson
   ponderada con ridge (Newton-Raphson). Es la familia Maher/Dixon-Coles sin el ajuste rho.
 
 Solo usa partidos ANTERIORES a `as_of` (sin filtración de información futura).
@@ -19,7 +20,7 @@ LEAGUE_PARAMS = {
     # kind, vida media del decaimiento (días), ridge, partidos efectivos mínimos por equipo, minutos de juego
     "nba": {"kind": "normal", "half_life": 40, "ridge": 3.0, "min_eff": 6, "periods": 4, "period_len": 12, "ot_len": 5},
     "nfl": {"kind": "normal", "half_life": 120, "ridge": 2.0, "min_eff": 4, "periods": 4, "period_len": 15, "ot_len": 10},
-    "nhl": {"kind": "poisson", "half_life": 60, "ridge": 4.0, "min_eff": 8, "periods": 3, "period_len": 20, "ties": "ot_shootout"},
+    "ufc": {"kind": "fight"},  # MMA: modelo propio en fight_model.py
     "mlb": {"kind": "negbin", "half_life": 60, "ridge": 6.0, "min_eff": 10, "periods": 9, "period_len": 1, "ties": "extra_innings"},
     "soccer": {"kind": "poisson", "half_life": 120, "ridge": 3.0, "min_eff": 5, "periods": 2, "period_len": 45, "ties": "draw"},
 }
@@ -119,8 +120,11 @@ def _p_home(mh, ma, sd):
 
 
 # ---------------------------------------------------------------- ajuste
-def fit(league: str, games: list[dict], as_of: datetime, window_days: int = 420) -> TeamModel | None:
+def fit(league: str, games: list[dict], as_of: datetime, window_days: int = 420, profiles: dict | None = None):
     p = params_for(league)
+    if p["kind"] == "fight":
+        from .fight_model import fit as fit_fight
+        return fit_fight(league, games, as_of, profiles)
     as_of = parse_ts(as_of)
     rows = []
     for g in games:

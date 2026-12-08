@@ -80,6 +80,8 @@ def _status(comp: dict) -> tuple[str, str]:
 def scoreboard(league: str, day: date) -> tuple[list[dict], list[dict]]:
     """Eventos y equipos de un día. Devuelve (sport_events, teams)."""
     L = LEAGUES[league]
+    if L["sport"] == "mma":
+        return mma_scoreboard(league, day.strftime("%Y%m%d"))
     data = get_json(f"{BASE}/{L['path']}/scoreboard", {"dates": day.strftime("%Y%m%d"), "limit": 500})
     events, teams = [], {}
     for ev in data.get("events", []):
@@ -111,6 +113,83 @@ def scoreboard(league: str, day: date) -> tuple[list[dict], list[dict]]:
             "updated_at": datetime.now(timezone.utc).isoformat(),
         })
     return events, list(teams.values())
+
+
+# ---------------------------------------------------------------- MMA (UFC)
+# Verificado (dic-2026): /mma/ufc/scoreboard?dates=YYYYMMDD o ?dates=YYYY (año completo). Cada evento es una
+# velada con varias "competitions" (peleas); cada competidor es un atleta con `order` (1 = esquina listada
+# primero), `winner` y su récord. El perfil (fecha de nacimiento, alcance, altura) está en
+# sports.core.api.espn.com/v2/sports/mma/athletes/{id}.
+CORE = "https://sports.core.api.espn.com/v2/sports"
+HEADSHOT = "https://a.espncdn.com/i/headshots/mma/players/full/{id}.png"  # patrón de ESPN; si falta, la app muestra iniciales
+_METHOD = {"kotko": "KO/TKO", "ko": "KO/TKO", "tko": "KO/TKO", "submission": "Sumisión", "decision": "Decisión"}
+
+
+def _method(comp: dict) -> str | None:
+    for d in comp.get("details") or []:
+        txt = ((d.get("type") or {}).get("text") or "")
+        if "winner" in txt.lower():
+            last = txt.split()[-1].lower()
+            return _METHOD.get(last, txt.replace("Unofficial Winner", "").strip() or None)
+    return None
+
+
+def mma_scoreboard(league: str, dates: str) -> tuple[list[dict], list[dict]]:
+    """Una fila de sport_events por PELEA y una de teams por PELEADOR. Marcador: ganador 1, perdedor 0
+    (empate o sin resultado: sin marcador, no cuenta para el modelo)."""
+    L = LEAGUES[league]
+    data = get_json(f"{BASE}/{L['path']}/scoreboard", {"dates": dates, "limit": 1000})
+    now = datetime.now(timezone.utc).isoformat()
+    events, fighters = [], {}
+    for ev in data.get("events", []):
+        for comp in ev.get("competitions") or []:
+            cs = sorted(comp.get("competitors") or [], key=lambda c: c.get("order") or 9)
+            if len(cs) != 2 or not all(c.get("id") for c in cs):
+                continue
+            ids = []
+            for c in cs:
+                a = c.get("athlete") or {}
+                fid = f"espn:{league}:{c['id']}"
+                ids.append(fid)
+                name = a.get("displayName") or a.get("fullName") or "?"
+                fighters[fid] = {"id": fid, "league": league, "abbr": None, "location": None,
+                                 "name": name.split()[-1], "display_name": name,
+                                 "logo_url": HEADSHOT.format(id=c["id"]), "updated_at": now}
+            st, detail = _status(comp)
+            wins = [bool(c.get("winner")) for c in cs]
+            decided = st == "final" and wins.count(True) == 1
+            status = comp.get("status") or {}
+            events.append({
+                "id": f"espn:{league}:{comp['id']}", "source": "espn", "league": league, "sport": L["sport"],
+                "season": (ev.get("season") or {}).get("year"), "season_type": "",
+                "start_time": comp.get("date") or comp.get("startDate") or ev.get("date"),
+                "status": st, "status_detail": detail,
+                "home_team_id": ids[0], "away_team_id": ids[1],
+                "home_score": (1 if wins[0] else 0) if decided else None,
+                "away_score": (1 if wins[1] else 0) if decided else None,
+                "venue": (comp.get("venue") or {}).get("fullName"), "neutral_site": True,
+                "extra": {"card": ev.get("name"), "weight_class": (comp.get("type") or {}).get("abbreviation"),
+                          "rounds": ((comp.get("format") or {}).get("regulation") or {}).get("periods"),
+                          "method": _method(comp) if decided else None,
+                          "end_round": status.get("period") if decided else None,
+                          "end_clock": status.get("displayClock") if decided else None,
+                          "records": {fid: next((r.get("summary") for r in (c.get("records") or []) if r.get("type") == "total"), None)
+                                      for fid, c in zip(ids, cs)}},
+                "boxscore_loaded": True,  # no hay boxscore por jugador que descargar
+                "updated_at": now,
+            })
+    return events, list(fighters.values())
+
+
+def fighter_profile(athlete_id: str) -> dict | None:
+    """Fecha de nacimiento, alcance y altura (pulgadas) del peleador. None si ESPN no responde."""
+    try:
+        a = get_json(f"{CORE}/mma/athletes/{athlete_id}")
+    except Exception as e:
+        log.info("Perfil MMA %s no disponible: %s", athlete_id, e)
+        return None
+    return {"dob": a.get("dateOfBirth"), "reach": a.get("reach"), "height": a.get("height"),
+            "stance": (a.get("stance") or {}).get("text")}
 
 
 def _int(v):

@@ -14,10 +14,24 @@ from .valuation import Evaluation
 
 log = logging.getLogger(__name__)
 ET = ZoneInfo("America/New_York")
-SPORT_NAME = {"basketball": "Baloncesto", "football": "Fútbol americano", "baseball": "Béisbol", "hockey": "Hockey", "soccer": "Fútbol"}
+SPORT_NAME = {"basketball": "Baloncesto", "football": "Fútbol americano", "baseball": "Béisbol", "hockey": "Hockey",
+              "soccer": "Fútbol", "mma": "MMA"}
 LEAGUE_LABEL = {"nba": "NBA", "nfl": "NFL", "mlb": "MLB", "nhl": "NHL", "epl": "Premier League", "laliga": "LaLiga",
                 "seriea": "Serie A", "bundesliga": "Bundesliga", "ligue1": "Ligue 1", "ucl": "Champions League",
-                "mls": "MLS", "ligamx": "Liga MX"}
+                "mls": "MLS", "ligamx": "Liga MX", "ufc": "UFC"}
+PROFILES_KEY = "ufc_fighter_profiles"  # settings: {id_atleta_espn: {dob, reach, height, stance}}
+
+
+def load_profiles() -> dict:
+    rows = db.select("settings", {"key": f"eq.{PROFILES_KEY}"})
+    return (rows[0]["value"] if rows else None) or {}
+
+
+def history_since(league: str, now: datetime, days: int = 420) -> str:
+    """Las ligas con historial largo (UFC: un peleador pelea 2-3 veces al año) cargan desde su fecha propia."""
+    from ..leagues import LEAGUES
+    since = (LEAGUES.get(league) or {}).get("history_since")
+    return f"{since}T00:00:00+00:00" if since else (now - timedelta(days=days)).isoformat()
 
 
 def _now() -> datetime:
@@ -51,8 +65,7 @@ def load_bundle(now: datetime) -> dict:
         for e in db.select("sport_events", {"id": f"in.{_in(ev_ids[i:i+150])}"}):
             events[e["id"]] = e
     leagues = sorted({m["league"] for m in markets})
-    since = (now - timedelta(days=420)).isoformat()
-    games = {lg: db.select("sport_events", {"league": f"eq.{lg}", "status": "eq.final", "start_time": f"gte.{since}",
+    games = {lg: db.select("sport_events", {"league": f"eq.{lg}", "status": "eq.final", "start_time": f"gte.{history_since(lg, now)}",
                                             "select": "id,start_time,home_team_id,away_team_id,home_score,away_score,status,neutral_site"})
              for lg in leagues}
     teams = {t["id"]: t for t in db.select("teams", {"league": f"in.{_in(leagues)}"})}
@@ -72,8 +85,9 @@ def load_bundle(now: datetime) -> dict:
             for p in db.select("players", {"id": f"in.{_in(pids[i:i+150])}"}):
                 players[p["id"]] = p
     injuries = db.select("injuries_current", {"league": f"in.{_in(leagues)}"})
+    profiles = load_profiles() if "ufc" in leagues else {}
     return {"markets": markets, "events": events, "teams": teams, "games": games, "players": players,
-            "player_rows": player_rows, "injuries": injuries}
+            "player_rows": player_rows, "injuries": injuries, "profiles": profiles}
 
 
 def load_calibrations() -> dict:
@@ -250,7 +264,7 @@ def run_parlay(evals: list[Evaluation], bundle: dict, now: datetime) -> str:
     return f"PARLEY PUBLICADO (cuota {decimal:.2f})"
 
 
-NO_DRAW_LEAGUES = {"nba", "nfl", "nhl", "mlb"}
+NO_DRAW_LEAGUES = {"nba", "nfl", "nhl", "mlb", "ufc"}  # UFC: el empate existe pero es rarísimo (<1 %)
 
 
 def outcome_key(e: Evaluation, bundle: dict) -> tuple:

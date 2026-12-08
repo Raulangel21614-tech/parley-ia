@@ -130,7 +130,7 @@ def normalize_market(m: dict, ev: dict, series_ticker: str, scfg: dict, fee_mult
 SPORT_OF_LEAGUE = {
     "nba": "basketball", "wnba": "basketball", "ncaamb": "basketball",
     "nfl": "football", "ncaaf": "football",
-    "mlb": "baseball", "nhl": "hockey",
+    "mlb": "baseball", "ufc": "mma",
     "epl": "soccer", "laliga": "soccer", "seriea": "soccer", "bundesliga": "soccer", "ligue1": "soccer",
     "ucl": "soccer", "mls": "soccer", "ligamx": "soccer",
 }

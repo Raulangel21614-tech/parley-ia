@@ -47,10 +47,9 @@ series:
   KXMLBTOTAL:  {league: mlb, market_type: total}
   KXMLBKS:     {league: mlb, market_type: pitcher_strikeouts, stat_key: so}
   KXMLBHIT:    {league: mlb, market_type: batter_hits, stat_key: h}
-  # NHL
-  KXNHLGAME:   {league: nhl, market_type: moneyline}
-  KXNHLSPREAD: {league: nhl, market_type: spread}
-  KXNHLTOTAL:  {league: nhl, market_type: total}
+  # NHL retirado (dic-2026, decisión del usuario)
+  # MMA · UFC (ESPN; Kalshi liquida con ESPN/UFC). Ganador de cada pelea.
+  KXUFCFIGHT:  {league: ufc, market_type: moneyline}
   # Fútbol
   KXEPLGAME:        {league: epl, market_type: moneyline}
   KXEPLTOTAL:       {league: epl, market_type: total}

@@ -136,9 +136,28 @@ def analyze(bundle: dict, as_of: datetime, th: dict, calibrations: dict, mode: s
         try:
             if m["market_type"] in TEAM_TYPES:
                 if league not in models:
-                    models[league] = tm.fit(league, bundle["games"].get(league, []), as_of)
+                    models[league] = tm.fit(league, bundle["games"].get(league, []), as_of, profiles=bundle.get("profiles"))
                 model = models[league]
                 if not model or not model.has_data(home, away):
+                    continue
+                if model.kind == "fight":
+                    if mode == "live" or m["market_type"] != "moneyline":
+                        continue  # en vivo y otros mercados de MMA: sin modelo todavía
+                    if ev_id not in sims:
+                        p_home, feats = model.prob(home, away, start)
+                        w = rng(seed_of(ev_id + mode)).random(N_SIMS) < p_home
+                        sims[ev_id] = (w.astype(float), (~w).astype(float), p_home, feats)
+                    hs, as_, p_home, feats = sims[ev_id]
+                    ind = team_indicator(m, home, hs, as_)
+                    if ind is None:
+                        continue
+                    e = evaluate(m, float(ind.mean()), N_SIMS, th, validated, cal, [], [], ind)
+                    e.sim_key = ev_id
+                    e.model_name = f"fight_{league}"
+                    from .fight_model import VERSION as FIGHT_VERSION
+                    e.model_version = FIGHT_VERSION
+                    _explain_fight(e, m, ev, model, bundle, as_of, feats)
+                    out.append(e)
                     continue
                 remaining, current = 1.0, (0, 0)
                 if mode == "live":
@@ -248,6 +267,72 @@ def _explain_team(e, m, ev, model, bundle, as_of, injuries_shown, remaining, cur
     }
     e.summary = (f"{_side_txt(e)} · el modelo estima {e.p_final*100:.0f}% y Kalshi vende a {e.ask*100:.0f}¢. "
                  f"Marcador esperado {hn} {eh:.1f}–{ea:.1f} {an}.") if e.ask else "Sin precio disponible."
+
+
+def _explain_fight(e, m, ev, model, bundle, as_of, feats):
+    """Explicación de una pelea con datos reales: Elo, edad, alcance, racha, experiencia e inactividad."""
+    from .fight_model import TEST_METRICS
+    teams = bundle["teams"]
+    home, away = ev["home_team_id"], ev["away_team_id"]
+    name = lambda t: (teams.get(t) or {}).get("display_name") or t
+    subj = m.get("matched_team_id") or home
+    opp = away if subj == home else home
+    i_s, i_o = (0, 1) if subj == home else (1, 0)
+    extra = ev.get("extra") or {}
+    records = extra.get("records") or {}
+    form, splits = team_form(bundle["games"].get(m["league"], []), subj, as_of, m)
+    form["stat_label"] = "Peleas UFC (+1 victoria, −1 derrota)"
+    ages, reaches, lay = feats["_age"], feats["_reach"], feats["_layoff_days"]
+    fmt_age = lambda v: f"{v:.0f} años" if v else "s/d"
+    fmt_reach = lambda v: f'{v:.1f}"' if v else "s/d"
+    ws, ls = model.record(subj)
+    wo, lo = model.record(opp)
+    ctx = [{"label": "Pelea", "value": f"{name(home)} vs {name(away)}" + (f" · {extra['weight_class']}" if extra.get("weight_class") else "")
+            + (f" · {extra['rounds']} asaltos" if extra.get("rounds") else "")},
+           {"label": "Récord profesional (ESPN)", "value": f"{name(subj)} {records.get(subj) or 's/d'} · {name(opp)} {records.get(opp) or 's/d'}"},
+           {"label": "UFC desde 2016 (en nuestros datos)", "value": f"{name(subj)} {ws}-{ls} · {name(opp)} {wo}-{lo}"},
+           {"label": "Rating Elo", "value": f"{name(subj)} {model.rating[subj]:.0f} · {name(opp)} {model.rating[opp]:.0f}"},
+           {"label": "Edad el día de la pelea", "value": f"{name(subj)} {fmt_age(ages[i_s])} · {name(opp)} {fmt_age(ages[i_o])}"},
+           {"label": "Alcance", "value": f"{name(subj)} {fmt_reach(reaches[i_s])} · {name(opp)} {fmt_reach(reaches[i_o])}"},
+           {"label": "Días desde su última pelea", "value": f"{name(subj)} {lay[i_s]} · {name(opp)} {lay[i_o]}"},
+           {"label": "Peleas usadas en el modelo", "value": str(model.n_games)}]
+    fav, against = _common_factors(e)
+    yes = e.side == "yes"
+    sign = 1 if subj == home else -1  # los factores del modelo están en la orientación de la esquina 1
+
+    def add(cond_for_subject, txt):
+        (fav if cond_for_subject == yes else against).append(txt)
+
+    if abs(model.rating[subj] - model.rating[opp]) >= 25:
+        add(model.rating[subj] > model.rating[opp], f"Elo: {name(subj)} {model.rating[subj]:.0f} frente a {model.rating[opp]:.0f}")
+    if ages[i_s] and ages[i_o] and abs(ages[i_s] - ages[i_o]) >= 3:
+        add(ages[i_s] < ages[i_o], f"Edad: {name(subj)} {ages[i_s]:.0f} años, {name(opp)} {ages[i_o]:.0f} (en UFC el más joven gana más a menudo)")
+    if reaches[i_s] and reaches[i_o] and abs(reaches[i_s] - reaches[i_o]) >= 2:
+        add(reaches[i_s] > reaches[i_o], f'Alcance: {reaches[i_s]:.1f}" frente a {reaches[i_o]:.1f}"')
+    if abs(feats["form3"]) >= 0.34:
+        add(sign * feats["form3"] > 0, f"Racha (últimas 3 peleas UFC): {name(subj)} {sum(model.results[subj][-3:])}/3, "
+                                       f"{name(opp)} {sum(model.results[opp][-3:])}/3")
+    if abs(lay[i_s] - lay[i_o]) >= 270:
+        add(lay[i_s] < lay[i_o], f"Inactividad: {name(subj)} {lay[i_s]} días sin pelear, {name(opp)} {lay[i_o]}")
+    t = TEST_METRICS
+    e.explanation = {
+        "form": form, "splits": splits, "team_context": ctx, "injuries": [],
+        "lineup": {"status": "unknown", "note": "La fuente gratuita no confirma cambios de última hora (lesión, peso): revisa la cartelera antes de operar."},
+        "model": {"description": (f"Elo de todas las peleas UFC desde 2016 + edad, alcance, racha, experiencia e inactividad "
+                                  f"(regresión logística). Prueba fuera de muestra {t['test']} con {t['n']:,} peleas".replace(",", ".")
+                                  + f": acierto {t['accuracy']*100:.1f} %, log-loss {t['log_loss']:.3f} (moneda al aire "
+                                  f"{t['log_loss_coin']:.3f}). Sigue sin validarse frente al precio de Kalshi hasta superar "
+                                  f"la validación semanal."),
+                  "simulations": N_SIMS},
+        "factors_for": fav, "factors_against": against,
+        "confirmed": [f"Contrato vigente en Kalshi: {m['ticker']}"],
+        "pending": ["Pesaje y cambios de última hora no verificados por la fuente gratuita"],
+        "uncertainty": f"Intervalo aproximado 90%: {e.p_low*100:.0f}–{e.p_high*100:.0f}%",
+        "p_model_raw": round(e.p_model_raw, 4),
+    }
+    e.summary = (f"{_side_txt(e)} · el modelo estima {e.p_final*100:.0f}% y Kalshi vende a {e.ask*100:.0f}¢. "
+                 f"Elo {model.rating[subj]:.0f} vs {model.rating[opp]:.0f}"
+                 + (f", edad {ages[i_s]:.0f} vs {ages[i_o]:.0f}" if ages[i_s] and ages[i_o] else "") + ".") if e.ask else "Sin precio disponible."
 
 
 def _explain_player(e, m, ev, proj, ladder_markets, bundle, injuries_shown, th, validated, cal):

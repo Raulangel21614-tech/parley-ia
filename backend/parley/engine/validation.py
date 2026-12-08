@@ -79,7 +79,7 @@ def event_title(event_ticker: str) -> str:
 
 # ---------------------------------------------------------------- recogida de casos
 def collect_team_cases(league: str, series_list: dict, games: list[dict], teams: dict, days: int,
-                       max_cases: int = 400, n_sims: int = 4000) -> list[dict]:
+                       max_cases: int = 400, n_sims: int = 4000, profiles: dict | None = None) -> list[dict]:
     """series_list: {series_ticker: cfg}. games: partidos (con marcadores) de la liga."""
     now = datetime.now(timezone.utc)
     since = now - timedelta(days=days)
@@ -115,12 +115,13 @@ def collect_team_cases(league: str, series_list: dict, games: list[dict], teams:
         cutoff = start - timedelta(hours=LEAD_HOURS)
         day = cutoff.date()
         if day not in models:
-            models[day] = tm.fit(league, games, datetime.combine(day, datetime.min.time(), timezone.utc))
+            models[day] = tm.fit(league, games, datetime.combine(day, datetime.min.time(), timezone.utc), profiles=profiles)
         model = models[day]
         if not model or not model.has_data(g["home_team_id"], g["away_team_id"]):
             continue
         cands = by_type[(ev_id, mt)]
-        hs, as_ = model.simulate(g["home_team_id"], g["away_team_id"], n_sims, rng(seed_of(ev_id)), bool(g.get("neutral_site")))
+        kw = {"when": start} if model.kind == "fight" else {}
+        hs, as_ = model.simulate(g["home_team_id"], g["away_team_id"], n_sims, rng(seed_of(ev_id)), bool(g.get("neutral_site")), **kw)
         scored = []
         for c in cands:
             if mt in ("moneyline", "spread"):

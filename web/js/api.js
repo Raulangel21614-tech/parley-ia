@@ -119,7 +119,8 @@ export async function getModelMetrics() {
 
 export async function getSettings() {
   if (fixtureMode) return fixtures.settings;
-  const rows = await rest("settings?select=key,value");
+  // Solo los ajustes que usa la app (no la tabla entera: ahí también hay datos internos del motor)
+  const rows = await rest("settings?select=key,value&key=in.(light_thresholds,parlay_rules)");
   return Object.fromEntries((rows || []).map((r) => [r.key, r.value]));
 }
 

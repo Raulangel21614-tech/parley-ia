@@ -30,7 +30,8 @@ web/                 PWA estática (sin compilación)
 backend/             Python, se ejecuta en GitHub Actions
   config.yaml        semáforo, reglas del parley, series de Kalshi soportadas
   parley/kalshi.py   mercados, libro de órdenes, comisiones (solo lectura)
-  parley/espn.py     NBA, NFL, NHL y fútbol: calendario, boxscores, lesiones
+  parley/espn.py     NBA, NFL, fútbol y UFC: calendario, boxscores, lesiones, perfiles de peleadores
+  parley/engine/fight_model.py  peleas de MMA: Elo + edad, alcance, racha (ver docs/MMA_MODELO.md)
   parley/mlb.py      MLB Stats API
   parley/matching.py vincula cada contrato con su partido, equipo y jugador
   parley/collect.py  orquestación de la recolección

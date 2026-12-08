@@ -87,6 +87,36 @@ def collect_injuries() -> None:
             info["message"] = f"{len(rows)} jugadores en el informe"
 
 
+def collect_fighter_profiles(budget_s: float = 60, max_n: int = 400) -> int:
+    """Edad (fecha de nacimiento) y alcance de los peleadores UFC, guardados en settings.
+    Primero los de peleas próximas; con el tiempo sobrante, los del historial (para la validación)."""
+    from .engine.runner import PROFILES_KEY, load_profiles
+    if "ufc" not in LEAGUES:
+        return 0
+    with tracked("espn_ufc_profiles", "ESPN · perfiles de peleadores UFC") as info:
+        prof = load_profiles()
+        soon = db.select("sport_events", {"league": "eq.ufc", "status": "eq.scheduled",
+                                          "start_time": f"gte.{(_now() - timedelta(hours=6)).isoformat()}",
+                                          "select": "home_team_id,away_team_id"})
+        upcoming = [t for e in soon for t in (e["home_team_id"], e["away_team_id"]) if t]
+        rest = [t["id"] for t in db.select("teams", {"league": "eq.ufc", "select": "id"})]
+        t0, added = time.monotonic(), 0
+        for fid in dict.fromkeys(upcoming + rest):  # sin duplicados, conservando el orden
+            aid = fid.rsplit(":", 1)[-1]
+            if aid in prof:
+                continue
+            if added >= max_n or time.monotonic() - t0 > budget_s:
+                break
+            p = espn.fighter_profile(aid)
+            if p is not None:
+                prof[aid] = p
+                added += 1
+        if added:
+            db.upsert("settings", [{"key": PROFILES_KEY, "value": prof, "updated_at": _now().isoformat()}], on_conflict="key")
+        info["message"] = f"{len(prof)} perfiles guardados ({added} nuevos)"
+    return added
+
+
 # ---------------------------------------------------------------- vinculación
 def link_markets(markets: list[dict]) -> dict:
     """Rellena matched_event_id / team / player en kalshi_markets."""

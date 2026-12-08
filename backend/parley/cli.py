@@ -38,6 +38,7 @@ def cycle() -> None:
     collect.sync_settings()
     markets = collect.collect_kalshi()
     collect.collect_schedules(days_back=1, days_fwd=2)
+    collect.collect_fighter_profiles(budget_s=60)
     with tracked("boxscores", "Resultados y estadísticas por partido") as info:
         info["message"] = f"{collect.load_boxscores(limit=60, time_budget_s=300)} boxscores nuevos"
     now = datetime.now(timezone.utc)
@@ -64,6 +65,23 @@ def backfill(budget_s: int = 1500) -> None:
     state = rows[0]["value"] if rows else {}
     oldest = (datetime.now(timezone.utc) - timedelta(days=cfg["backfill_days"])).date()
     for league, L in LEAGUES.items():
+        if L.get("by_year"):  # UFC: un año completo por llamada, desde history_since hasta hoy
+            done_years = set(state.get(f"{league}_years") or [])
+            this_year = datetime.now(timezone.utc).year
+            for year in range(this_year, int(L["history_since"][:4]) - 1, -1):
+                if (year in done_years and year < this_year) or time.monotonic() - t0 > budget_s * 0.5:
+                    continue
+                try:
+                    events, teams = espn.mma_scoreboard(league, str(year))
+                    db.upsert("teams", teams, on_conflict="id")
+                    db.upsert("sport_events", events, on_conflict="id")
+                    done_years.add(year)
+                except Exception as e:
+                    log.warning("backfill %s %s: %s", league, year, e)
+            state[f"{league}_years"] = sorted(done_years)
+            db.upsert("settings", [{"key": "backfill_state", "value": state}], on_conflict="key")
+            collect.collect_fighter_profiles(budget_s=max(60, budget_s * 0.25))
+            continue
         cursor = datetime.fromisoformat(state.get(league)).date() if state.get(league) else datetime.now(timezone.utc).date() - timedelta(days=2)
         while cursor > oldest and time.monotonic() - t0 < budget_s * 0.5:
             try:
@@ -94,8 +112,10 @@ def validate(days: int = 75, budget_s: int = 1500) -> None:
     for (league, mt), series in sorted(groups.items()):
         if time.monotonic() - t0 > budget_s:
             break
+        mma = LEAGUES.get(league, {}).get("sport") == "mma"
         if league not in cache_games:
-            cache_games[league] = db.select("sport_events", {"league": f"eq.{league}", "status": "eq.final", "start_time": f"gte.{since}"})
+            lsince = f"{LEAGUES[league]['history_since']}T00:00:00+00:00" if LEAGUES.get(league, {}).get("history_since") else since
+            cache_games[league] = db.select("sport_events", {"league": f"eq.{league}", "status": "eq.final", "start_time": f"gte.{lsince}"})
         games = cache_games[league]
         if len(games) < 80:
             continue
@@ -112,8 +132,15 @@ def validate(days: int = 75, budget_s: int = 1500) -> None:
                     cases += V.collect_player_cases(league, st, scfg, games, teams, rows, players, days, max_cases=250)
                 name, ver = f"player_{list(series.values())[0]['stat_key']}_{league}", PLAYER_MODEL_VERSION
             else:
-                cases = V.collect_team_cases(league, series, games, teams, days, max_cases=250)
-                name, ver = f"team_{league}", TEAM_MODEL_VERSION
+                if mma:  # ~10 peleas por semana: hace falta un año de mercados liquidados para tener muestra
+                    from .engine.fight_model import VERSION as FIGHT_VERSION
+                    from .engine.runner import load_profiles
+                    cases = V.collect_team_cases(league, series, games, teams, max(days, 365), max_cases=400,
+                                                 profiles=load_profiles())
+                    name, ver = f"fight_{league}", FIGHT_VERSION
+                else:
+                    cases = V.collect_team_cases(league, series, games, teams, days, max_cases=250)
+                    name, ver = f"team_{league}", TEAM_MODEL_VERSION
         except Exception as e:
             log.warning("Validación %s %s falló: %s", league, mt, e)
             continue
