@@ -11,6 +11,40 @@ import { L, locale } from "../i18n.js";
 const NO_PARLAY_TITLE = L("LA IA SIGUE ANALIZANDO. TODAVÍA NO HAY DOS OPORTUNIDADES CON SUFICIENTE VALOR.", "THE AI IS STILL ANALYZING. THERE ARE NOT YET TWO OPPORTUNITIES WITH ENOUGH VALUE.");
 const NO_VALID_TITLE = L("NO HAY DOS OPORTUNIDADES VÁLIDAS EN ESTE MOMENTO. LA IA SIGUE ANALIZANDO.", "THERE ARE NOT TWO VALID OPPORTUNITIES RIGHT NOW. THE AI IS STILL ANALYZING.");
 const REVEAL_KEY = "revealed_parlay_id";
+const H = 3600e3;
+let closeTimer = null;
+
+/** Hora a la que el regalo se vuelve a cerrar: 4 h después de que terminen todos sus partidos.
+ *  Fin de cada partido = cuando Kalshi liquidó la selección (settled_at); si aún no consta,
+ *  se supone terminado 4 h después del inicio, para que el regalo no se quede abierto para siempre. */
+function giftCloseAt(legs) {
+  let end = 0;
+  for (const p of legs) {
+    const fin = p.settled_at ? Date.parse(p.settled_at) : p.event_start ? Date.parse(p.event_start) + 4 * H : NaN;
+    if (!Number.isFinite(fin)) return null;
+    end = Math.max(end, fin);
+  }
+  return legs.length ? end + 4 * H : null;
+}
+
+// Con el parlay a la vista (regalo o tarjetas): cada 2 min se mira si ya toca cerrarlo o si hay uno nuevo.
+function watchForClose(el, alive, key) {
+  clearInterval(closeTimer);
+  if (isFixtureMode()) return;
+  closeTimer = setInterval(async () => {
+    if (!alive()) { clearInterval(closeTimer); return; }
+    if (document.visibilityState !== "visible") return;
+    try {
+      const { parlay, legs } = await getLatestParlay();
+      if (!alive()) return;
+      const closeAt = parlay && parlay.status === "published" ? giftCloseAt(legs) : null;
+      if (!parlay || parlay.id + parlay.status !== key || (closeAt && Date.now() >= closeAt)) {
+        clearInterval(closeTimer);
+        await renderParlay(el, null, alive);
+      }
+    } catch { /* sin conexión: se reintenta */ }
+  }, 120000);
+}
 
 const scanning = `<div class="scan"><i></i><i></i><i></i></div>`;
 const radarIcon = `<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="2"/><circle cx="32" cy="32" r="18" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="2"/><circle cx="32" cy="32" r="4" fill="var(--accent)"/><path d="M32 32 54 18" stroke="var(--accent)" stroke-width="3" stroke-linecap="round"/></svg>`;
@@ -24,6 +58,7 @@ function header(parlay) {
 }
 
 export async function renderParlay(el, _arg, alive) {
+  clearInterval(closeTimer);
   let data;
   try {
     data = await getLatestParlay();
@@ -61,6 +96,18 @@ export async function renderParlay(el, _arg, alive) {
     el.innerHTML = header(parlay) + `<div class="notice err">${L(`El último parlay tiene ${legs.length} selección(es) registradas en lugar de 2. No se muestra hasta que el servidor lo corrija.`, `The latest parlay has ${legs.length} pick(s) recorded instead of 2. It is hidden until the server fixes it.`)}</div>` + emptyState(NO_VALID_TITLE, scanning, radarIcon);
     return;
   }
+
+  // Terminados sus partidos, a las 4 h el regalo se vuelve a cerrar (candado) hasta el próximo parlay.
+  // El resultado queda en Historial.
+  const closeAt = parlay.status === "published" && !isFixtureMode() ? giftCloseAt(legs) : null;
+  if (closeAt && Date.now() >= closeAt) {
+    el.innerHTML = header(parlay) + giftArena("locked");
+    startArena(el);
+    fillAnalyzedSports(el, alive);
+    watchForParlay(el, alive, parlay.id + parlay.status);
+    return;
+  }
+  watchForClose(el, alive, parlay.id + parlay.status);
 
   // En modo prueba la caja se muestra siempre (y no se guarda), para poder repetir la demo.
   const revealed = !isFixtureMode() && localStorage.getItem(REVEAL_KEY) === parlay.id;
@@ -161,6 +208,7 @@ function renderCards(el, parlay, legs, animate) {
   const invalid = parlay.status === "invalidated";
   const native = parlay.native_combo_ticker;
   el.innerHTML = header(parlay) + `
+    ${parlay.status === "published" ? `<button type="button" class="btn btn-block back-gift" id="back-gift">🎁 ${L("Volver al regalo", "Back to the gift")}</button>` : ""}
     ${invalid ? `<div class="notice err">${L(`Este parlay fue invalidado después de publicarse (${esc(parlay.message || "nueva información")}). Se conserva tal como se publicó para evaluar resultados con honestidad.`, `This parlay was invalidated after it was published (${esc(parlay.message || "new information")}). It is kept as published to evaluate results honestly.`)}</div>` : ""}
     ${parlay.reasoning?.tier === "minimum" ? `<div class="notice warn">${L("PARLAY MÍNIMO DEL DÍA: hoy no había dos selecciones VERDES compatibles. Es la mejor combinación del análisis (patas verdes o amarillas, cada una con valor positivo tras comisiones), con más incertidumbre que un parlay verde.", "MINIMUM PARLAY OF THE DAY: there were no two compatible GREEN picks today. It is the best combination from the analysis (green or yellow legs, each with positive value after fees), with more uncertainty than a green parlay.")}</div>` : ""}
     <div class="odds-hero ${animate ? "reveal-odds" : ""}">
@@ -194,6 +242,12 @@ function renderCards(el, parlay, legs, animate) {
   }
   el.querySelector("#kalshi")?.addEventListener("click", () => openKalshiSteps(legs));
   el.querySelector("#why").addEventListener("click", () => openWhy(parlay, legs));
+  // Volver a cerrar la caja: se queda cerrada hasta que se vuelva a tocar
+  el.querySelector("#back-gift")?.addEventListener("click", () => {
+    if (!isFixtureMode()) localStorage.removeItem(REVEAL_KEY);
+    renderGift(el, parlay, legs);
+    window.__scroller?.scrollTo(0, 0);
+  });
   el.querySelector("#calc").addEventListener("click", () => openCalculator(parlay, legs));
   el.querySelector("#copy").addEventListener("click", async () => {
     const ok = await copyText(parlayText(parlay, legs));

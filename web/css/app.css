@@ -866,3 +866,8 @@ body:has(.arena.core2) { background: #01020a; }
 .npc-btn.npc-float .npc-tag { display: block; margin-top: 2px; font-size: 10px; font-weight: 800; letter-spacing: .2em; color: #9fe3ff; text-shadow: 0 0 6px #2a7dff; text-align: center; }
 body[data-route="parlay"] .npc-btn.npc-float, body[data-route="demo"] .npc-btn.npc-float { display: block; }
 body:has(#view .arena) .npc-btn.npc-float, body.asst-open .npc-btn.npc-float { display: none; }
+
+/* Barra de abajo inmóvil: la página no se desplaza (ni rebota); solo se desplaza #scroller */
+html, body { overflow: hidden; height: 100%; }
+.scroller { position: fixed; inset: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+.back-gift { margin-bottom: 12px; font-weight: 700; letter-spacing: .02em; }

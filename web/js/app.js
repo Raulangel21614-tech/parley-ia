@@ -14,6 +14,9 @@ import * as music from "./music.js";
 import { L, applyStaticTexts } from "./i18n.js";
 
 const view = document.getElementById("view");
+// El contenido se desplaza dentro de #scroller: la página no se mueve, así la barra de abajo queda quieta
+const scroller = document.getElementById("scroller") || document.scrollingElement;
+window.__scroller = scroller;
 
 // Tema (oscuro por defecto)
 const theme = localStorage.getItem("theme") || "dark";
@@ -57,7 +60,7 @@ async function route(silent = false) {
   const nav = name === "wins" || name === "losses" ? "history" : name === "pred" ? "" : name;
   document.querySelectorAll("[data-nav]").forEach((a) => a.classList.toggle("active", a.dataset.nav === nav));
   const token = ++renderToken;
-  const keepY = window.scrollY;
+  const keepY = scroller.scrollTop;
   if (!silent) view.innerHTML = `<div class="skeleton"></div><div class="skeleton"></div>`;
   try {
     await fn(view, arg, () => token === renderToken);
@@ -67,8 +70,8 @@ async function route(silent = false) {
     view.innerHTML = `<div class="notice err">${L("No se pudo cargar esta sección", "Could not load this section")}: ${esc(e.message)}</div>`;
   }
   if (token !== renderToken) return;
-  if (silent) window.scrollTo(0, keepY);
-  else { view.focus({ preventScroll: true }); window.scrollTo(0, 0); }
+  if (silent) scroller.scrollTop = keepY;
+  else { view.focus({ preventScroll: true }); scroller.scrollTop = 0; }
 }
 
 /** Línea de estado en la cabecera: resume si las fuentes están al día. */
