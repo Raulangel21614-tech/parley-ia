@@ -33,7 +33,7 @@ export async function renderDetail(el, id, alive) {
   el.innerHTML = `
     <a class="back" href="#/parlay" id="back">‹ Volver</a>
     <div class="detail-hero" style="--leg-color:${sp.color}">
-      ${avatar(p)}
+      ${avatar(p, "lg")}
       <div>
         <div class="leg-sport">${sportIcon(p.sport)} ${esc(sp.name)} · ${esc(p.competition)}</div>
         <h1 style="font-size:24px;margin-top:4px">${esc(p.subject_name)}</h1>

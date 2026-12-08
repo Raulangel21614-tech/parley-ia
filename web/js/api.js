@@ -43,7 +43,7 @@ async function rest(path, { method = "GET", body } = {}) {
 }
 
 const PRED_LIST_COLS =
-  "id,created_at,kind,parlay_id,leg_index,sport,competition,event_name,event_start,subject_type,subject_name,subject_team,opponent,image_url,market_ticker,event_ticker,series_ticker,market_title,market_type,line,side,close_time,kalshi_url,price_ask,price_bid,depth_at_ask,fee_per_contract,implied_prob,model_prob,model_prob_low,model_prob_high,ev_per_contract,light,model_name,model_version,model_validated,summary,analyzed_at,current_status,updated_at,result,result_value,settled_at,profit_per_contract";
+  "id,created_at,kind,parlay_id,leg_index,sport,competition,event_name,event_start,subject_type,subject_name,subject_team,opponent,image_url,market_ticker,event_ticker,series_ticker,market_title,market_type,line,side,close_time,kalshi_url,price_ask,price_bid,depth_at_ask,fee_per_contract,implied_prob,model_prob,model_prob_low,model_prob_high,ev_per_contract,light,model_name,model_version,model_validated,summary,analyzed_at,current_status,updated_at,result,result_value,settled_at,profit_per_contract,logos:explanation->logos,team_logo:explanation->>team_logo";
 
 export async function getSourcesStatus() {
   if (fixtureMode) return fixtures.sources;

@@ -321,9 +321,18 @@ class FakeDB:
             raise PgError(401, "42501", f"permission denied for table {table}")
         p = dict(params)
         sel = [c.strip() for c in p.get("select", "*").split(",") if c.strip()]
+        # Como PostgREST: «alias:columna->clave» (JSON) o «alias:columna->>clave» (texto).
+        spec_sel = []
         for c in sel:
-            if c != "*" and c not in t["cols"]:
-                raise PgError(400, "42703", f"column {table}.{c} does not exist")
+            alias, _, expr = c.rpartition(":") if ":" in c else ("", "", c)
+            m = re.fullmatch(r"(\w+)(?:->>?(\w+))?", expr)
+            if c != "*" and (not m or m.group(1) not in t["cols"]):
+                raise PgError(400, "42703", f"column {table}.{expr} does not exist")
+            if c != "*":
+                key = m.group(2)
+                if key and t["cols"][m.group(1)]["type"] not in ("jsonb", "json"):
+                    raise PgError(400, "42883", f"operator does not exist: {t['cols'][m.group(1)]['type']} -> unknown")
+                spec_sel.append((alias or (key or m.group(1)), m.group(1), key))
         ok = self._filters(table, params)
         with self.lock:
             rows = [r for r in self.data[table] if ok(r)]
@@ -347,7 +356,17 @@ class FakeDB:
             rows = rows[:int(p["limit"])]
         rows = rows[:MAX_ROWS]  # Supabase devuelve como máximo 1000 filas por petición
         if sel != ["*"]:
-            rows = [{c: r.get(c) for c in sel} for r in rows]
+            def pick(r, col, key):
+                v = r.get(col)
+                if key is None:
+                    return v
+                if isinstance(v, str):
+                    try:
+                        v = json.loads(v)
+                    except ValueError:
+                        return None
+                return v.get(key) if isinstance(v, dict) else None
+            rows = [{a: pick(r, col, key) for a, col, key in spec_sel} for r in rows]
         return json.loads(json.dumps(rows))
 
     def insert(self, table: str, payload, params: list[tuple[str, str]], prefer: str, role: str) -> list[dict]:

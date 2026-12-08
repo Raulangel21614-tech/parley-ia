@@ -1,5 +1,5 @@
 import { getSettled, NotConfigured } from "../api.js";
-import { esc, pct, cents, signed, fmtDate, sportIcon, sportOf, emptyState, marketTypeName, selectionTitle } from "../util.js";
+import { esc, pct, cents, signed, fmtDate, sportOf, emptyState, marketTypeName, selectionTitle, avatar, wireImageFallbacks } from "../util.js";
 
 export async function renderHistory(el, tab = "wins", alive = () => true) {
   if (typeof tab !== "string" || !["wins", "losses"].includes(tab)) tab = "wins";
@@ -21,7 +21,7 @@ export async function renderHistory(el, tab = "wins", alive = () => true) {
     const shown = rows.filter((p) => p.kind === kind && p.result === want);
     el.querySelector("#list").innerHTML = shown.length ? `<div class="rows">${shown.map((p) => `
       <a class="row" href="#/pred/${esc(p.id)}">
-        <span class="sport-ic">${sportIcon(p.sport)}</span>
+        ${avatar(p, "sm")}
         <div class="r-main">
           <div class="r-title">${esc(selectionTitle(p))}</div>
           <div class="r-sub">${esc(sportOf(p.sport).name)} · ${esc(marketTypeName(p.market_type))} · ${esc(fmtDate(p.event_start || p.settled_at))}${p.result_value != null ? ` · real: ${esc(p.result_value)}` : ""}</div>
@@ -29,6 +29,7 @@ export async function renderHistory(el, tab = "wins", alive = () => true) {
         <div class="r-right">${cents(p.price_ask)} · IA ${pct(p.model_prob, 0)}<div class="${p.profit_per_contract >= 0 ? "pos" : "neg"}">${signed(p.profit_per_contract, 0, 100, "¢")}/contrato</div></div>
       </a>`).join("")}</div>`
       : emptyState(tab === "wins" ? "Sin aciertos registrados" : "Sin pérdidas registradas", "Solo aparecen predicciones publicadas y ya liquidadas con su resultado oficial.");
+    wireImageFallbacks(el);
   };
   el.querySelectorAll("#kind button").forEach((b) => b.addEventListener("click", () => {
     kind = b.dataset.k; el.querySelectorAll("#kind button").forEach((x) => x.classList.toggle("on", x === b)); draw();

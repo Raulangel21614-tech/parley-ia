@@ -117,14 +117,32 @@ export const SPORT_ICON = {
 };
 export const sportIcon = (s) => SPORT_ICON[s] || SPORT_ICON.other;
 
-/** Avatar con foto/escudo real si existe; si falla o no hay, monograma (sin inventar imágenes). */
+const img = (url, alt) =>
+  `<img src="${esc(url)}" alt="${esc(alt || "")}" loading="lazy" referrerpolicy="no-referrer" data-fallback>`;
+
+/** Imagen de la selección + pelota del deporte en la esquina.
+ *  Jugador → su foto (o el escudo de su equipo); equipo → su escudo; partido → los dos escudos.
+ *  Solo imágenes reales de ESPN/MLB; si no hay o fallan, monograma (nunca se inventan). */
 export function avatar(p, extra = "") {
-  const url = safeUrl(p.image_url);
-  const team = p.subject_type !== "player";
   const ini = esc(initials(p.subject_name));
-  return `<div class="avatar ${team ? "team" : ""} ${extra}" data-ini="${ini}">${
-    url ? `<img src="${esc(url)}" alt="${esc(p.subject_name)}" loading="lazy" referrerpolicy="no-referrer" data-fallback>` : ini
-  }</div>`;
+  const logos = p.logos || p.explanation?.logos;
+  const teamLogo = safeUrl(p.team_logo || p.explanation?.team_logo);
+  const photo = safeUrl(p.image_url);
+  const ball = `<span class="av-ball" title="${esc(sportOf(p.sport).name)}">${sportIcon(p.sport)}</span>`;
+  let inner, cls = "";
+  if (photo) {
+    cls = p.subject_type === "player" ? "player" : "team";
+    inner = img(photo, p.subject_name);
+  } else if (p.subject_type === "player" && teamLogo) {
+    cls = "team"; inner = img(teamLogo, p.subject_team);
+  } else if (logos && (safeUrl(logos.away) || safeUrl(logos.home))) {
+    cls = "duo";
+    inner = [logos.away, logos.home].map((u) => safeUrl(u)
+      ? `<span class="duo-cell" data-ini="">${img(safeUrl(u), "")}</span>` : `<span class="duo-cell"></span>`).join("");
+  } else {
+    cls = p.subject_type === "player" ? "" : "team"; inner = ini;
+  }
+  return `<div class="av-wrap ${extra}"><div class="avatar ${cls}" data-ini="${cls === "duo" ? "" : ini}">${inner}</div>${ball}</div>`;
 }
 /** Sustituye imágenes rotas por el monograma. Llamar tras render. */
 export function wireImageFallbacks(root) {

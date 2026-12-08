@@ -206,3 +206,17 @@ def test_live_dedupes_no_on_a_and_yes_on_b():
     out2 = dedupe_outcomes([NS(market=soc("EV-NYR", "NYR"), side="no", ev=0.06),
                             NS(market=soc("EV-NJ", "NJ"), side="yes", ev=0.07)], bundle)
     assert len(out2) == 2
+
+
+def test_visuals_real_logos_only():
+    from types import SimpleNamespace as NS
+    from parley.engine.runner import visuals
+    bundle = {"events": {"E": {"home_team_id": "H", "away_team_id": "A"}},
+              "teams": {"H": {"logo_url": "https://a.espncdn.com/h.png"}, "A": {"logo_url": None}},
+              "players": {"P": {"team_id": "H"}}}
+    e = NS(market={"matched_event_id": "E", "matched_player_id": "P"})
+    assert visuals(e, bundle, "game") == {"logos": {"away": None, "home": "https://a.espncdn.com/h.png"}}
+    assert visuals(e, bundle, "player") == {"team_logo": "https://a.espncdn.com/h.png"}
+    assert visuals(e, bundle, "team") == {}
+    bundle["teams"]["H"]["logo_url"] = None
+    assert visuals(e, bundle, "game") == {}          # sin escudos reales no se añade nada

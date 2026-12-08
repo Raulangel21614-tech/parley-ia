@@ -1,5 +1,5 @@
 import { getLive, NotConfigured } from "../api.js";
-import { esc, pct, cents, signed, fmtTime, ago, lightBadge, sportIcon, sportOf, emptyState, STATUS_TXT, selectionTitle } from "../util.js";
+import { esc, pct, cents, signed, fmtTime, ago, lightBadge, sportOf, emptyState, STATUS_TXT, selectionTitle, avatar, wireImageFallbacks } from "../util.js";
 
 export async function renderLive(el, _a, alive) {
   const head = `<div class="page-head"><div><div class="eyebrow">Independientes del parley</div><h1 class="page-title">Oportunidades en vivo</h1></div></div>
@@ -16,16 +16,18 @@ export async function renderLive(el, _a, alive) {
   const stale = (rows || []).filter((r) => !active.includes(r));
   if (!active.length) {
     el.innerHTML = head + emptyState("Sin oportunidades en vivo ahora mismo", "Ningún mercado en juego cumple los criterios de valor. La IA sigue vigilando los partidos.") + list(stale, true);
+    wireImageFallbacks(el);
     return;
   }
   el.innerHTML = head + list(active, false) + list(stale, true);
+  wireImageFallbacks(el);
 }
 
 function list(rows, isStale) {
   if (!rows.length) return "";
   return `${isStale ? `<div class="section-title">Ya no válidas</div>` : ""}<div class="rows">${rows.map((p) => `
     <a class="row" href="#/pred/${esc(p.id)}" style="${isStale ? "opacity:.55" : ""}">
-      <span class="sport-ic">${sportIcon(p.sport)}</span>
+      ${avatar(p, "sm")}
       <div class="r-main">
         <div class="r-title">${esc(selectionTitle(p))}</div>
         <div class="r-sub">${esc(sportOf(p.sport).name)} · ${esc(p.event_name)} · detectada ${esc(fmtTime(p.created_at))} (${esc(ago(p.created_at))})</div>

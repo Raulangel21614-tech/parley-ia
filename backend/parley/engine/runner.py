@@ -121,10 +121,27 @@ def _subject(e: Evaluation, bundle: dict) -> tuple[str, str, str | None, str | N
     return "game", f"{tname(away)} @ {tname(home)}", None, None, None
 
 
+def visuals(e: Evaluation, bundle: dict, stype: str) -> dict:
+    """Escudos reales (ESPN/MLB) para mostrar junto a la selección: los dos equipos en mercados del
+    partido; el escudo del equipo del jugador como respaldo si no hay foto. Nunca se inventan URLs."""
+    m, teams = e.market, bundle["teams"]
+    ev = bundle["events"].get(m["matched_event_id"]) or {}
+    logo = lambda t: (teams.get(t) or {}).get("logo_url")
+    out = {}
+    if stype == "game" and (logo(ev.get("away_team_id")) or logo(ev.get("home_team_id"))):
+        out["logos"] = {"away": logo(ev.get("away_team_id")), "home": logo(ev.get("home_team_id"))}
+    if stype == "player":
+        team = (bundle["players"].get(m.get("matched_player_id")) or {}).get("team_id")
+        if logo(team):
+            out["team_logo"] = logo(team)
+    return out
+
+
 def _prediction_row(e: Evaluation, bundle: dict, kind: str, parlay_id=None, leg=None, quote=None) -> dict:
     m = e.market
     ev = bundle["events"][m["matched_event_id"]]
     stype, sname, steam, opp, img = _subject(e, bundle)
+    explanation = {**(e.explanation or {}), **visuals(e, bundle, stype)}
     ask = quote["avg_price"] if quote and quote.get("avg_price") else e.ask
     fee = quote["fee"] / quote["filled"] if quote and quote.get("filled") else e.fee
     p = e.p_final
@@ -135,7 +152,8 @@ def _prediction_row(e: Evaluation, bundle: dict, kind: str, parlay_id=None, leg=
         "kind": kind, "parlay_id": parlay_id, "leg_index": leg, "sport": m["sport"],
         "competition": LEAGUE_LABEL.get(m["league"], m["league"]), "event_name": m.get("event_title") or "",
         "event_start": ev.get("start_time"), "subject_type": stype, "subject_name": sname or "—", "subject_team": steam,
-        "opponent": opp, "image_url": img, "image_source": "ESPN/MLB" if img else None,
+        "opponent": opp, "image_url": img,
+        "image_source": "ESPN/MLB" if img or explanation.get("logos") or explanation.get("team_logo") else None,
         "market_ticker": m["ticker"], "event_ticker": m["event_ticker"], "series_ticker": m["series_ticker"],
         "market_title": m["title"], "market_type": m["market_type"], "line": m.get("floor_strike"), "side": e.side,
         "rules_text": m.get("rules_primary"), "close_time": m.get("close_time"),
@@ -145,7 +163,7 @@ def _prediction_row(e: Evaluation, bundle: dict, kind: str, parlay_id=None, leg=
         "model_prob_high": round(e.p_high, 5), "ev_per_contract": round(p - ask - fee, 4), "light": e.light,
         "light_reasons": {"passed": e.passed, "failed": e.reasons}, "model_name": e.model_name,
         "model_version": e.model_version, "model_validated": e.validated, "summary": e.summary,
-        "explanation": e.explanation, "sources": srcs, "analyzed_at": _now().isoformat(),
+        "explanation": explanation, "sources": srcs, "analyzed_at": _now().isoformat(),
     }
 
 
