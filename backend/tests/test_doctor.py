@@ -92,3 +92,12 @@ def test_env_strips_pasted_whitespace(monkeypatch):
     assert env("X_TEST_KEY") == "sb_secret_abc"
     monkeypatch.setenv("X_TEST_KEY", "sb_secret_y04Ru\r\n restOfKey ")
     assert env("X_TEST_KEY") == "sb_secret_y04RurestOfKey"
+
+
+def test_vapid_subject_accepted_by_py_vapid():
+    from py_vapid import _check_sub
+    from parley.push import vapid_subject
+    s = vapid_subject("https://github.com/Raulangel21614-tech/parley-ia")
+    assert s == "https://github.com" and _check_sub(s)
+    assert vapid_subject(None).startswith("mailto:")
+    assert vapid_subject("mailto:a@b.co") == "mailto:a@b.co"

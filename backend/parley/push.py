@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import logging
+from urllib.parse import urlsplit
 
 from . import db
 from .settings import env
@@ -10,11 +11,18 @@ from .settings import env
 log = logging.getLogger(__name__)
 
 
+def vapid_subject(raw: str | None) -> str:
+    """'sub' de VAPID: un mailto: o una URL https SIN ruta (py_vapid rechaza https://host/ruta)."""
+    if raw and raw.lower().startswith("https://"):
+        return "https://" + urlsplit(raw).netloc
+    return raw or "mailto:admin@example.invalid"
+
+
 def send_all(title: str, body: str, url: str = "./#/parlay", tag: str = "parlay") -> dict:
     from pywebpush import WebPushException, webpush  # import diferido: solo se necesita al enviar
 
     private_key = env("VAPID_PRIVATE_KEY")
-    subject = env("VAPID_SUBJECT", required=False, default="mailto:admin@example.invalid")
+    subject = vapid_subject(env("VAPID_SUBJECT", required=False))
     subs = db.select("push_subscriptions", {"enabled": "eq.true"})
     payload = json.dumps({"title": title, "body": body, "url": url, "tag": tag})
     sent = failed = 0
