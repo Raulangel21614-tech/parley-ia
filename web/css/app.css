@@ -572,3 +572,46 @@ body:has(.arena) .page-title { position: absolute; width: 1px; height: 1px; over
   .arena .mv-box { transform: translateX(290px); } .arena .mv-mma { transform: translateX(170px); }
   .arena .fc-nba, .arena .fc-box { transform: scaleX(-1); }
 }
+
+/* ---------- Cerradura de entrada: 4 cuadros + dos puertas ---------- */
+body.locked-app { overflow: hidden; }
+.lock { position: fixed; inset: 0; z-index: 1000; perspective: 1600px; display: flex; align-items: center; justify-content: center; }
+.door { position: absolute; top: 0; bottom: 0; width: 50.5%; overflow: hidden;
+  background: linear-gradient(90deg, #1a0d0f 0%, #2a1216 45%, #1f0e11 100%);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.04), inset 0 0 60px rgba(0,0,0,.65);
+  transition: transform 1.3s cubic-bezier(.65,.02,.25,1), filter 1.3s ease; backface-visibility: hidden; }
+.door-l { left: 0; transform-origin: left center; border-right: 1px solid #000; }
+.door-r { right: 0; transform-origin: right center; border-left: 1px solid #000; background: linear-gradient(270deg, #1a0d0f 0%, #2a1216 45%, #1f0e11 100%); }
+.door-panel { position: absolute; left: 16%; right: 16%; border-radius: 6px;
+  background: linear-gradient(180deg, rgba(255,255,255,.035), rgba(0,0,0,.18));
+  box-shadow: inset 0 0 0 2px rgba(255,60,80,.16), inset 0 2px 0 rgba(255,255,255,.05), 0 1px 0 rgba(255,255,255,.04); }
+.door-panel.p1 { top: 7%; height: 38%; } .door-panel.p2 { top: 52%; height: 40%; }
+.knob { position: absolute; top: 50%; width: 14px; height: 14px; margin-top: -7px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff3c4, #d9a400 55%, #7a5a00); box-shadow: 0 2px 6px rgba(0,0,0,.6); }
+.door-l .knob { right: 14px; } .door-r .knob { left: 14px; }
+.lock.open .door-l { transform: rotateY(-108deg); filter: brightness(.55); }
+.lock.open .door-r { transform: rotateY(108deg); filter: brightness(.55); }
+
+.lock-ui { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 10px;
+  padding: 0 24px; transition: opacity .35s ease, transform .35s ease; }
+.lock.open .lock-ui { opacity: 0; transform: scale(.92); pointer-events: none; }
+.lock-logo { width: 64px; height: 64px; border-radius: 16px; box-shadow: 0 6px 24px rgba(255,40,60,.35); }
+.lock-title { font-size: 26px; font-weight: 800; color: #fff; }
+.lock-sub { font-size: 15px; color: #f2c9cd; min-height: 20px; }
+.pin { display: flex; gap: 12px; margin: 8px 0 14px; }
+.pin-box { width: 56px; height: 66px; border-radius: 14px; display: flex; align-items: center; justify-content: center;
+  font-size: 30px; font-weight: 800; color: #fff; background: rgba(0,0,0,.45);
+  border: 2px solid rgba(255,90,102,.45); transition: border-color .2s, box-shadow .2s, transform .15s; }
+.pin-box.filled { border-color: #ff5a66; box-shadow: 0 0 14px rgba(255,90,102,.45); transform: scale(1.04); }
+.lock.ok .pin-box { border-color: #34d27b; box-shadow: 0 0 18px rgba(52,210,123,.7); color: #c9ffd9; }
+.lock.bad .pin { animation: pin-shake .5s; }
+.lock.bad .pin-box { border-color: #ff2d3d; }
+@keyframes pin-shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-10px); } 40% { transform: translateX(9px); } 60% { transform: translateX(-6px); } 80% { transform: translateX(4px); } }
+.pad { display: grid; grid-template-columns: repeat(3, 72px); gap: 14px 22px; }
+.pad button { width: 72px; height: 72px; border-radius: 50%; border: 1px solid rgba(255,255,255,.1);
+  background: #2b171b; color: #fff; font-size: 28px; font-weight: 600; font-family: inherit;
+  -webkit-tap-highlight-color: transparent; transition: background .12s, transform .12s; }
+.pad button:active { background: rgba(255,90,102,.35); transform: scale(.94); }
+.pad .pad-del { background: none; border-color: transparent; font-size: 24px; }
+@media (max-height: 640px) { .pad { grid-template-columns: repeat(3, 62px); gap: 10px 18px; } .pad button { width: 62px; height: 62px; font-size: 24px; } .lock-logo { display: none; } }
+@media (prefers-reduced-motion: reduce) { .door { transition: opacity .4s ease; } .lock.open .door-l, .lock.open .door-r { transform: none; opacity: 0; } }

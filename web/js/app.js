@@ -7,6 +7,7 @@ import { renderAnalysis } from "./views/analysis.js";
 import { renderHistory } from "./views/history.js";
 import { renderStats } from "./views/stats.js";
 import { renderSettings } from "./views/settings.js";
+import { ensureUnlocked } from "./lock.js";
 
 const view = document.getElementById("view");
 
@@ -65,6 +66,9 @@ async function refreshStatus() {
 }
 
 async function boot() {
+  // Contraseña una vez al día (24 h en este dispositivo); la app se carga detrás de las puertas.
+  ensureUnlocked();
+  setInterval(ensureUnlocked, 60000);
   const params = new URLSearchParams(location.search);
   if (params.get("fixture") === "1") {
     await enableFixtureMode();
@@ -79,7 +83,7 @@ async function boot() {
   setInterval(refreshStatus, 120000);
   // Al volver a la app, refrescar la vista actual (los datos pueden haber cambiado en el servidor).
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") { refreshStatus(); if (!location.hash.startsWith("#/pred")) route(); }
+    if (document.visibilityState === "visible") { ensureUnlocked(); refreshStatus(); if (!location.hash.startsWith("#/pred")) route(); }
   });
 }
 boot();
