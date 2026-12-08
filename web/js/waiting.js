@@ -186,9 +186,9 @@ const DEFS = `<defs>${RING_DEFS}
 import { L } from "./i18n.js";
 import { RING_DEFS, RING_BACK, RING_FRONT, RING_ORBS, GIFT_HALO, runRingObjects, mountRing, RING2 } from "./ring.js";
 import { startCore } from "./core.js";
-// "v1": pantalla actual. "v2": demostración del núcleo 3D (ruta #/demo) con nodos de partidos de Kalshi.
-let arenaMode = "v1";
-export function setArenaMode(m) { arenaMode = m === "v2" ? "v2" : "v1"; }
+// Núcleo 3D con nodos de partidos de Kalshi (aprobado: es la pantalla principal). "demo" = igual con la etiqueta DEMO.
+let arenaMode = "v2";
+export function setArenaMode(m) { arenaMode = m === "demo" ? "demo" : m === "v1" ? "v1" : "v2"; }
 const TITLE = L("Parlay de hoy", "Today's Parlay");
 const TITLE_Y = 150;          // línea base del título (coordenadas del SVG)
 const WORK_LANE = 374;        // los de atrás pasan delante del regalo para ayudar
@@ -627,7 +627,7 @@ const GRASS = (() => {
 export function giftArena(state = "locked", sports = []) {
   const back = RUNNERS.filter((r) => r.lane < 356), front = RUNNERS.filter((r) => r.lane >= 356).sort((a, b) => a.lane - b.lane);
   const label = state === "ready" ? L("Parlay listo: toca el regalo para abrirlo", "Parlay ready: tap the gift to open it") : L("La IA sigue analizando: el regalo se abrirá cuando haya un parlay", "The AI is still analyzing: the gift will open when there is a parlay");
-  const v2 = arenaMode === "v2";
+  const v2 = arenaMode !== "v1";
   // v2: el regalo original, sin cambios de diseño, un 30 % más pequeño y centrado en el agujero del anillo
   const gy = RING2.cy - 16;
   const gift = v2 ? `<g class="gift-core" transform="translate(170 ${gy}) scale(.7) translate(-170 -296)">${giftSvg}</g>` : giftSvg;
@@ -650,7 +650,7 @@ export function giftArena(state = "locked", sports = []) {
     ${v2 ? `<svg viewBox="0 56 340 552" preserveAspectRatio="xMidYMid meet" class="arena-nodes" aria-hidden="true">
       <defs><linearGradient id="mcard-sheen" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".1"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
       <g class="core-nodes"></g></svg>
-    <div class="core-tag">DEMO · ${L("núcleo 3D con partidos de Kalshi", "3D core with Kalshi games")}</div>
+    ${arenaMode === "demo" ? `<div class="core-tag">DEMO · ${L("núcleo 3D con partidos de Kalshi", "3D core with Kalshi games")}</div>` : ""}
     <div class="core-status">${L("Cargando partidos de Kalshi…", "Loading Kalshi games…")}</div>` : ""}
     ${state === "ready" ? `<div class="arena-hint">${L("¡Parlay listo! <b>Toca el regalo</b>", "Parlay ready! <b>Tap the gift</b>")}</div>` : ""}
   </div>`;

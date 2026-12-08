@@ -36,7 +36,7 @@ let lastRoute = "#/parlay";
 async function route(silent = false) {
   const [, name = "parlay", arg] = (location.hash || "#/parlay").split("/");
   const fn = ROUTES[name] || renderParlay;
-  setArenaMode(name === "demo" ? "v2" : "v1");
+  setArenaMode(name === "demo" ? "demo" : "v2");
   // Configuración protegida con su propio PIN (engranaje). Si se cancela, se vuelve a donde estaba.
   if (name === "settings" && !settingsUnlocked()) {
     const token = ++renderToken;
