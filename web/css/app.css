@@ -128,8 +128,12 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -.02em; margin: 0
 /* Punto rojo de «En vivo» que late */
 .tabbar .live-dot { transform-box: fill-box; transform-origin: center; animation: live-pulse 1.3s ease-in-out infinite; }
 @keyframes live-pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(.72); opacity: .65; } }
+/* Barras de «Análisis»: además del salto, suben y bajan como un ecualizador */
+.tabbar .bar { transform-box: fill-box; transform-origin: 50% 100%; animation: bar-eq 1.8s ease-in-out infinite; }
+.tabbar .bar.b2 { animation-delay: .3s; } .tabbar .bar.b3 { animation-delay: .6s; }
+@keyframes bar-eq { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(.6); } }
 @media (prefers-reduced-motion: reduce) {
-  .tabbar .hop, .tabbar .live-dot { animation: none; }
+  .tabbar .hop, .tabbar .live-dot, .tabbar .bar { animation: none; }
 }
 
 /* ============ Common ============ */

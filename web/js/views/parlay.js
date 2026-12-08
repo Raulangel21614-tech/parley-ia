@@ -158,7 +158,8 @@ function renderCards(el, parlay, legs, animate) {
       </div>
     </div>
     <div class="legs">${legs.map((p, i) => legCard(p, i, animate)).join("")}</div>
-    <button class="btn btn-block" id="why" style="margin-top:14px">¿Por qué estas selecciones?</button>
+    <button class="btn btn-primary btn-block" id="kalshi" style="margin-top:14px">Armar en Kalshi ↗</button>
+    <button class="btn btn-block" id="why" style="margin-top:10px">¿Por qué estas selecciones?</button>
     <div class="btn-row">
       <button class="btn btn-primary" id="calc">Calculadora</button>
       <button class="btn" id="copy">Copiar parley</button>
@@ -173,12 +174,38 @@ function renderCards(el, parlay, legs, animate) {
   if (animate) {
     el.querySelectorAll(".leg.revealing").forEach((c, i) => setTimeout(() => { c.classList.remove("revealing"); c.classList.add("revealed"); }, 150 + i * 260));
   }
+  el.querySelector("#kalshi")?.addEventListener("click", () => openKalshiSteps(legs));
   el.querySelector("#why").addEventListener("click", () => openWhy(parlay, legs));
   el.querySelector("#calc").addEventListener("click", () => openCalculator(parlay, legs));
   el.querySelector("#copy").addEventListener("click", async () => {
     const ok = await copyText(parlayText(parlay, legs));
     toast(ok ? "Parley copiado" : "No se pudo copiar");
   });
+}
+
+// ---------------- Armar en Kalshi ----------------
+// Kalshi no ofrece un enlace público con la combinada ya armada (crearla exige la sesión del
+// usuario en su API), así que abrimos cada mercado exacto e indicamos qué lado tocar.
+// La app nunca coloca órdenes: el usuario elige el monto y confirma dentro de Kalshi.
+function openKalshiSteps(legs) {
+  const steps = legs.map((p, i) => {
+    const url = kalshiMarketUrl(p);
+    const side = p.side === "no" ? "NO" : "SÍ";
+    return `<div class="panel" style="margin-bottom:10px">
+      <div class="faint" style="font-size:12px">Selección ${i + 1} · ${esc(sportOf(p.sport).name)}</div>
+      <div style="font-weight:700;margin:4px 0 2px">${esc(p.event_name || p.subject_name)}</div>
+      <div style="font-size:14px">Toca <b>${side}</b> en «${esc(p.market_title)}» · precio registrado ${cents(p.price_ask)}</div>
+      ${url ? `<a class="btn btn-primary btn-block kstep" style="margin-top:10px" href="${esc(url)}" target="_blank" rel="noopener" data-i="${i}">Abrir selección ${i + 1} en Kalshi ↗</a>` : `<p class="faint" style="font-size:12px;margin:8px 0 0">Sin enlace directo: busca ${esc(p.market_ticker)} en Kalshi.</p>`}
+    </div>`;
+  }).join("");
+  openSheet("Armar en Kalshi", `
+    <p style="font-size:14px;margin-top:0">Abre cada selección, toca el lado indicado y añádelas a la misma combinada en Kalshi. Después solo pones el monto y confirmas tú.</p>
+    ${steps}
+    <p class="faint" style="font-size:11.5px;margin-bottom:0">Kalshi no permite enviar una combinada ya armada por enlace sin iniciar sesión con tu cuenta, y esta app no guarda tus credenciales ni opera por ti. El precio puede haber cambiado desde que se publicó.</p>`,
+    (body) => body.querySelectorAll(".kstep").forEach((a) => a.addEventListener("click", () => {
+      a.textContent = `✓ Selección ${Number(a.dataset.i) + 1} abierta`;
+      a.classList.remove("btn-primary");
+    })));
 }
 
 // ---------------- Texto para copiar ----------------
