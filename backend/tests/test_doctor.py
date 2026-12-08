@@ -90,3 +90,5 @@ def test_env_strips_pasted_whitespace(monkeypatch):
     from parley.settings import env
     monkeypatch.setenv("X_TEST_KEY", '  "sb_secret_abc"\n')
     assert env("X_TEST_KEY") == "sb_secret_abc"
+    monkeypatch.setenv("X_TEST_KEY", "sb_secret_y04Ru\r\n restOfKey ")
+    assert env("X_TEST_KEY") == "sb_secret_y04RurestOfKey"
