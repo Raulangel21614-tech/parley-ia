@@ -63,8 +63,18 @@ export function positionFor(budget, price) {
   return { contracts: c, cost, fee, outlay: cost + fee, grossIfWin: c * 1, netIfWin: c - cost - fee, lossIfLose: -(cost + fee) };
 }
 
-export const kalshiMarketUrl = (p) =>
-  safeUrl(p?.kalshi_url) || (p?.series_ticker ? `https://kalshi.com/markets/${encodeURIComponent(String(p.series_ticker).toLowerCase())}` : "");
+// Kalshi abre el evento exacto con /markets/{serie}/{texto}/{evento}; con solo la serie
+// redirige a un partido cualquiera. El texto del medio puede ser cualquiera (se usa el nombre del evento).
+const slug = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
+  .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80) || "evento";
+export const kalshiMarketUrl = (p) => {
+  if (p?.series_ticker && p?.event_ticker) {
+    const s = encodeURIComponent(String(p.series_ticker).toLowerCase());
+    const e = encodeURIComponent(String(p.event_ticker).toLowerCase());
+    return `https://kalshi.com/markets/${s}/${slug(p.event_name)}/${e}`;
+  }
+  return safeUrl(p?.kalshi_url) || "";
+};
 
 // ---------- Etiquetas ----------
 export const LIGHT = {
@@ -181,5 +191,9 @@ export const marketTypeName = (t) => MARKET_TYPE[t] || t || "—";
 export function selectionTitle(p, sep = " · ") {
   const s = p.subject_name || p.event_name || "";
   const t = p.market_title || "";
-  return s && !t.toLowerCase().startsWith(s.toLowerCase()) ? `${s}${sep}${t}` : t || s;
+  // En mercados del partido (totales, etc.) el sujeto es «A @ B», que ya se ve en el subtítulo: no repetirlo.
+  const base = p.subject_type === "game" && t ? t
+    : s && !t.toLowerCase().startsWith(s.toLowerCase()) ? `${s}${sep}${t}` : t || s;
+  // Si la selección es comprar NO, decirlo claramente: «NO: New York R gana» ≠ «New York R gana».
+  return p.side === "no" ? `NO: ${base}` : base;
 }

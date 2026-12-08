@@ -181,3 +181,28 @@ def test_validation_detects_information():
     useless = [dict(c, p_model=float(r.uniform(0.2, 0.8))) for c in informative]
     res2 = evaluate_cases(useless, 0.03)
     assert not res2["validated"]
+
+
+def test_kalshi_event_url_points_to_exact_event():
+    from parley.engine.runner import kalshi_event_url
+    u = kalshi_event_url("KXNHLGAME", "KXNHLGAME-26DEC07NJNYR", "New Jersey vs New York R")
+    assert u == "https://kalshi.com/markets/kxnhlgame/new-jersey-vs-new-york-r/kxnhlgame-26dec07njnyr"
+    assert kalshi_event_url("KXA", "KXA-1", None).endswith("/kxa/evento/kxa-1")
+
+
+def test_live_dedupes_no_on_a_and_yes_on_b():
+    from types import SimpleNamespace as NS
+    from parley.engine.runner import dedupe_outcomes
+    bundle = {"events": {"E": {"home_team_id": "NYR", "away_team_id": "NJ"}}}
+    mk = lambda tk, team: {"ticker": tk, "event_ticker": "EV", "market_type": "moneyline", "league": "nhl",
+                           "matched_team_id": team, "matched_event_id": "E"}
+    no_nyr = NS(market=mk("EV-NYR", "NYR"), side="no", ev=0.06)
+    yes_nj = NS(market=mk("EV-NJ", "NJ"), side="yes", ev=0.07)
+    yes_nyr = NS(market=mk("EV-NYR", "NYR"), side="yes", ev=0.02)
+    out = dedupe_outcomes([no_nyr, yes_nj, yes_nyr], bundle)
+    assert yes_nj in out and no_nyr not in out and yes_nyr in out and len(out) == 2
+    # en fútbol (hay empate) NO gana A no equivale a SÍ gana B: se mantienen ambas
+    soc = lambda tk, team: {**mk(tk, team), "league": "epl"}
+    out2 = dedupe_outcomes([NS(market=soc("EV-NYR", "NYR"), side="no", ev=0.06),
+                            NS(market=soc("EV-NJ", "NJ"), side="yes", ev=0.07)], bundle)
+    assert len(out2) == 2

@@ -24,6 +24,16 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def kalshi_event_url(series: str, event: str, name: str | None = None) -> str:
+    """Página exacta del evento en Kalshi: /markets/{serie}/{texto}/{evento} (solo con la serie, Kalshi
+    redirige a un partido cualquiera). El texto intermedio es libre; se usa el nombre del evento."""
+    import re
+    import unicodedata
+    s = unicodedata.normalize("NFD", name or "").encode("ascii", "ignore").decode().lower()
+    s = re.sub(r"[^a-z0-9]+", "-", s).strip("-")[:80] or "evento"
+    return f"https://kalshi.com/markets/{series.lower()}/{s}/{event.lower()}"
+
+
 def _in(values) -> str:
     return "(" + ",".join(f'"{v}"' for v in values) + ")"
 
@@ -118,7 +128,7 @@ def _prediction_row(e: Evaluation, bundle: dict, kind: str, parlay_id=None, leg=
     ask = quote["avg_price"] if quote and quote.get("avg_price") else e.ask
     fee = quote["fee"] / quote["filled"] if quote and quote.get("filled") else e.fee
     p = e.p_final
-    srcs = [{"name": "Kalshi API (contrato y precio)", "url": f"https://kalshi.com/markets/{m['series_ticker'].lower()}", "fetched_at": m.get("updated_at")},
+    srcs = [{"name": "Kalshi API (contrato y precio)", "url": kalshi_event_url(m["series_ticker"], m["event_ticker"], m.get("event_title")), "fetched_at": m.get("updated_at")},
             {"name": "MLB Stats API" if m["league"] == "mlb" else "ESPN (resultados, estadísticas, lesiones)",
              "url": "https://statsapi.mlb.com" if m["league"] == "mlb" else "https://www.espn.com", "fetched_at": ev.get("updated_at")}]
     return {
@@ -129,7 +139,7 @@ def _prediction_row(e: Evaluation, bundle: dict, kind: str, parlay_id=None, leg=
         "market_ticker": m["ticker"], "event_ticker": m["event_ticker"], "series_ticker": m["series_ticker"],
         "market_title": m["title"], "market_type": m["market_type"], "line": m.get("floor_strike"), "side": e.side,
         "rules_text": m.get("rules_primary"), "close_time": m.get("close_time"),
-        "kalshi_url": f"https://kalshi.com/markets/{m['series_ticker'].lower()}",
+        "kalshi_url": kalshi_event_url(m["series_ticker"], m["event_ticker"], m.get("event_title")),
         "price_ask": round(ask, 4), "price_bid": e.bid, "depth_at_ask": e.depth, "fee_per_contract": round(fee, 4),
         "implied_prob": round(ask, 4), "model_prob": round(p, 5), "model_prob_low": round(e.p_low, 5),
         "model_prob_high": round(e.p_high, 5), "ev_per_contract": round(p - ask - fee, 4), "light": e.light,
@@ -222,9 +232,33 @@ def run_parlay(evals: list[Evaluation], bundle: dict, now: datetime) -> str:
     return f"PARLEY PUBLICADO (cuota {decimal:.2f})"
 
 
+NO_DRAW_LEAGUES = {"nba", "nfl", "nhl", "mlb"}
+
+
+def outcome_key(e: Evaluation, bundle: dict) -> tuple:
+    """Identifica el resultado real que se apuesta. En ligas sin empate, «NO gana A» = «SÍ gana B»:
+    misma apuesta en dos contratos; se debe mostrar una sola vez."""
+    m = e.market
+    if m["market_type"] == "moneyline" and m["league"] in NO_DRAW_LEAGUES and m.get("matched_team_id"):
+        ev = bundle["events"].get(m["matched_event_id"]) or {}
+        home, away, t = ev.get("home_team_id"), ev.get("away_team_id"), m["matched_team_id"]
+        if t in (home, away):
+            return (m["event_ticker"], "gana", t if e.side == "yes" else (away if t == home else home))
+    return (m["ticker"], e.side)
+
+
+def dedupe_outcomes(evals: list[Evaluation], bundle: dict) -> list[Evaluation]:
+    """Deja una sola selección por resultado (la de mayor valor esperado)."""
+    best: dict[tuple, Evaluation] = {}
+    for e in sorted(evals, key=lambda x: x.ev or 0, reverse=True):
+        best.setdefault(outcome_key(e, bundle), e)
+    return list(best.values())
+
+
 def run_live(bundle: dict, th: dict, cals: dict, now: datetime) -> str:
     evals = analyze(bundle, now, th, cals, mode="live")
-    keep = [e for e in evals if e.light in ("green", "yellow") and e.ev is not None and e.ev >= th["yellow_min_ev"]]
+    keep = dedupe_outcomes([e for e in evals if e.light in ("green", "yellow") and e.ev is not None
+                            and e.ev >= th["yellow_min_ev"]], bundle)
     recent = db.select("predictions", {"kind": "eq.live", "current_status": "eq.active", "result": "is.null",
                                        "select": "id,market_ticker,created_at"})
     active = {r["market_ticker"]: r for r in recent}
