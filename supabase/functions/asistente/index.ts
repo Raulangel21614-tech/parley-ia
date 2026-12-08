@@ -78,6 +78,23 @@ Deno.serve(async (req) => {
   if (!origin || !ALLOWED.some((re) => re.test(origin))) return json({ error: "origen no permitido" }, 403, h);
   const key = Deno.env.get("GEMINI_API_KEY");
   if (!key) return json({ error: "sin_clave", message: "Falta configurar la clave de Gemini en el servidor" }, 503, h);
+  // DIAGNÓSTICO TEMPORAL: mide qué modelo gratuito responde más rápido (no devuelve ninguna clave)
+  if (new URL(req.url).searchParams.get("diag") === "1") {
+    const lr = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", { headers: { "x-goog-api-key": key } });
+    const names = ((await lr.json()).models || []).filter((m: any) => (m.supportedGenerationMethods || []).includes("generateContent"))
+      .map((m: any) => String(m.name).replace(/^models\//, "")).filter((n: string) => /^gemini-[\d.]+-flash(-lite)?$/.test(n) || /flash-latest|flash-lite-latest/.test(n));
+    const out: any[] = [];
+    for (const n of names.slice(0, 8)) for (const tc of [{ thinkingLevel: "minimal" }, { thinkingLevel: "low" }, null]) {
+      const t = Date.now();
+      const rr = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${n}:generateContent`, { method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: "Di hola en 5 palabras." }] }], tools: TOOLS,
+          generationConfig: { maxOutputTokens: 200, ...(tc ? { thinkingConfig: tc } : {}) } }) });
+      out.push({ n, tc: tc?.thinkingLevel || "default", status: rr.status, ms: Date.now() - t });
+      await rr.text();
+    }
+    return json({ out }, 200, h);
+  }
   const raw = await req.text();
   if (raw.length > MAX_BODY) return json({ error: "conversación demasiado larga: empieza una nueva" }, 413, h);
   let body: any;
