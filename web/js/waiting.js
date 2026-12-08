@@ -1,5 +1,6 @@
-// Sala de espera: cinco deportistas genéricos (personajes dibujados, no personas reales) sentados
-// mirando un reloj de pared con la hora real mientras la IA sigue analizando.
+// Escena del parley: un regalo en el centro y cinco deportistas genéricos (personajes dibujados, no
+// personas reales) corriendo y jugando a su alrededor. Mientras no hay parley, el regalo tiene un
+// candado ROJO y vibra; cuando hay parley, el candado se abre en VERDE con destellos.
 // Todo es SVG propio; las animaciones respetan «reducir movimiento» del iPhone (ver app.css).
 
 const TONES = {
@@ -10,284 +11,147 @@ const TONES = {
   light:  { base: "#e8b993", shade: "#c48d66", hi: "#f6d6ba", lip: "#a8655a", iris: "#4b3a26" },
 };
 
-const defs = (p, t) => `
-  <defs>
-    <radialGradient id="${p}-skin" cx=".42" cy=".36" r=".72">
-      <stop offset="0" stop-color="${t.hi}"/><stop offset=".55" stop-color="${t.base}"/><stop offset="1" stop-color="${t.shade}"/>
-    </radialGradient>
-    <linearGradient id="${p}-limb" x1="0" x2="1">
-      <stop offset="0" stop-color="${t.shade}"/><stop offset=".45" stop-color="${t.base}"/><stop offset=".62" stop-color="${t.hi}"/><stop offset="1" stop-color="${t.shade}"/>
-    </linearGradient>
-    <linearGradient id="${p}-shine" x1="0" x2="0" y1="0" y2="1">
-      <stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".25"/>
-    </linearGradient>
-  </defs>`;
+const gradients = (p, t) => `
+  <radialGradient id="${p}-sk" cx=".45" cy=".35" r=".75"><stop offset="0" stop-color="${t.hi}"/><stop offset=".55" stop-color="${t.base}"/><stop offset="1" stop-color="${t.shade}"/></radialGradient>
+  <linearGradient id="${p}-lb" x1="0" x2="1"><stop offset="0" stop-color="${t.shade}"/><stop offset=".5" stop-color="${t.base}"/><stop offset=".7" stop-color="${t.hi}"/><stop offset="1" stop-color="${t.shade}"/></linearGradient>`;
 
-const chair = `
-  <ellipse cx="80" cy="229" rx="62" ry="5" fill="#000" opacity=".35"/>
-  <rect x="38" y="64" width="84" height="86" rx="7" fill="#2c3342"/>
-  <rect x="43" y="69" width="74" height="76" rx="5" fill="#3d465a"/>
-  <rect x="34" y="150" width="5" height="78" rx="2" fill="#232937"/>
-  <rect x="121" y="150" width="5" height="78" rx="2" fill="#232937"/>`;
-const seat = `
-  <rect x="27" y="139" width="106" height="9" rx="3.5" fill="#5d6780"/>
-  <path d="M29 147h102l-5 9H34z" fill="#454e64"/>`;
-
-// Cara realista de frente con la mirada hacia el reloj (arriba)
-function face(p, t, hair = "#1b1410") {
-  const eye = (cx) => `
-    <g class="eye">
-      <path d="M${cx - 3.6} 43.2Q${cx} 40.6 ${cx + 3.6} 43.2Q${cx} 44.9 ${cx - 3.6} 43.2Z" fill="#f3efe9"/>
-      <circle cx="${cx}" cy="42.3" r="1.6" fill="${t.iris}"/><circle cx="${cx}" cy="42.3" r=".72" fill="#0b0b0b"/>
-      <circle cx="${cx + .5}" cy="41.8" r=".38" fill="#fff"/>
-      <path d="M${cx - 3.8} 43.1Q${cx} 40.2 ${cx + 3.8} 43" fill="none" stroke="${t.shade}" stroke-width=".9"/>
-      <path d="M${cx - 3.7} 43.15Q${cx} 40.35 ${cx + 3.7} 43.05" fill="none" stroke="#1a1310" stroke-width=".55"/>
-    </g>`;
+// ---------- cabeza de perfil (mira a la derecha), centrada en 0,0, ~23 de alto
+function head(p, t, hair) {
   return `
-    <path d="M73 58L87 58L88.5 77Q80 81 71.5 77Z" fill="url(#${p}-limb)"/>
-    <ellipse cx="80" cy="67.5" rx="8.5" ry="2.6" fill="${t.shade}" opacity=".7"/>
-    <ellipse cx="64.6" cy="45.5" rx="2.7" ry="5.2" fill="${t.base}"/><ellipse cx="95.4" cy="45.5" rx="2.7" ry="5.2" fill="${t.base}"/>
-    <path d="M64.8 44q1 2.6 .4 5" stroke="${t.shade}" stroke-width=".7" fill="none"/><path d="M95.2 44q-1 2.6-.4 5" stroke="${t.shade}" stroke-width=".7" fill="none"/>
-    <path d="M65 42C65 29 71 25 80 25C89 25 95 29 95 42C95 55 90 65 80 67C70 65 65 55 65 42Z" fill="url(#${p}-skin)"/>
-    <path d="M66 50C67 58 72 64 80 66.5C88 64 93 58 94 50C93 60 88 66 80 67C72 66 67 60 66 50Z" fill="${t.shade}" opacity=".45"/>
-    <ellipse cx="71" cy="50" rx="3.6" ry="2.2" fill="${t.shade}" opacity=".18"/><ellipse cx="89" cy="50" rx="3.6" ry="2.2" fill="${t.shade}" opacity=".18"/>
-    <path d="M69 38.6Q73 36.4 77 37.9" stroke="${hair}" stroke-width="1.6" stroke-linecap="round" fill="none"/>
-    <path d="M83 37.9Q87 36.4 91 38.6" stroke="${hair}" stroke-width="1.6" stroke-linecap="round" fill="none"/>
-    ${eye(73)}${eye(87)}
-    <path d="M70.2 44.8Q73 45.9 75.8 44.8M84.2 44.8Q87 45.9 89.8 44.8" stroke="${t.shade}" stroke-width=".55" fill="none" opacity=".6"/>
-    <path d="M78.6 41Q77.7 47 77 51.4" stroke="${t.shade}" stroke-width=".8" fill="none" opacity=".55"/>
-    <ellipse cx="80.4" cy="50.6" rx=".9" ry="2.1" fill="${t.hi}" opacity=".55"/>
-    <path d="M76 52.7Q77.2 55.1 80 55.3Q82.8 55.1 84 52.7" stroke="${t.shade}" stroke-width="1" fill="none"/>
-    <ellipse cx="77.9" cy="54" rx=".95" ry=".5" fill="#1a1008" opacity=".45"/><ellipse cx="82.1" cy="54" rx=".95" ry=".5" fill="#1a1008" opacity=".45"/>
-    <path d="M75.4 55.2Q73.9 57.6 74.6 60.3M84.6 55.2Q86.1 57.6 85.4 60.3" stroke="${t.shade}" stroke-width=".6" fill="none" opacity=".4"/>
-    <path d="M75 59.5Q77.5 58.2 80 58.9Q82.5 58.2 85 59.5Q80 60.5 75 59.5Z" fill="${t.lip}"/>
-    <path d="M75.6 59.7Q80 62.8 84.4 59.7Q80 60.7 75.6 59.7Z" fill="${t.lip}" opacity=".8"/>
-    <path d="M75 59.6Q80 60.4 85 59.6" stroke="#1a0e08" stroke-width=".55" fill="none" opacity=".7"/>
-    <ellipse cx="80" cy="61.6" rx="2" ry=".6" fill="${t.hi}" opacity=".35"/>`;
+    <ellipse cx="-1.4" cy=".8" rx="1.9" ry="3.1" fill="${t.base}"/><path d="M-1.6-.8q1 1.4.2 3.2" stroke="${t.shade}" stroke-width=".5" fill="none"/>
+    <path d="M-8 2C-9-9-4-12.4 1-12.4C6-12.4 8.5-8.4 8.6-3.2L9.2-1C9.6.3 10.9 1.7 11 2.4C11 3.1 10.1 3.3 9.6 3.5L9.8 4.6C9.9 5.2 9.4 5.6 9.4 6C9.6 6.7 9.2 7.4 8.6 7.7C8.4 9.4 7 10.6 4.6 10.9C2 11.1 0 10 -1.6 8.4C-4.6 7.8-7.4 5.6-8 2Z" fill="url(#${p}-sk)"/>
+    <path d="M8.6 7.7C8.4 9.4 7 10.6 4.6 10.9C2 11.1 0 10-1.6 8.4C1 9.6 5 9.6 8.6 7.7Z" fill="${t.shade}" opacity=".5"/>
+    <path d="M3.6-3.7Q6-4.8 8.1-3.7" stroke="${hair}" stroke-width="1.1" stroke-linecap="round" fill="none"/>
+    <path d="M4-1.5Q5.7-2.8 7.3-1.6Q5.8-.6 4-1.5Z" fill="#f3efe9"/><circle cx="6.3" cy="-1.65" r=".8" fill="${t.iris}"/><circle cx="6.5" cy="-1.75" r=".36" fill="#0b0b0b"/>
+    <path d="M3.9-1.55Q5.7-3.1 7.4-1.65" stroke="#1a1310" stroke-width=".5" fill="none"/>
+    <path d="M9.2 2.7q-.9.5-1.6.1" stroke="${t.shade}" stroke-width=".6" fill="none"/>
+    <path d="M8.2 5.05L9.75 5" stroke="${t.lip}" stroke-width=".9" stroke-linecap="round"/>
+    <ellipse cx="5.4" cy="2.4" rx="2" ry="1.3" fill="${t.shade}" opacity=".22"/>`;
 }
 
-// Un deportista: cada pieza (pelo, ropa, brazos, accesorio) depende del deporte
-function athlete({ id, tone, hair, top, torso, thighs, shins, shoes, arms, extra = "", over = "", hairColor }) {
-  const t = TONES[tone];
-  return `<svg viewBox="0 0 160 236" class="ath ath-${id}" role="img" aria-hidden="true">${defs(id, t)}
-    ${chair}
-    <g class="breathe">${torso(id, t)}</g>
-    ${seat}
-    ${thighs(id, t)}
-    <g class="shins">${shins(id, t)}${shoes}</g>
-    <g class="head">${face(id, t, hairColor)}${hair(id, t)}</g>
-    ${over}
-    ${arms(id, t)}
-    ${extra}
-  </svg>`;
+// ---------- extremidades (articulación en 0,0, hacia abajo)
+const thigh = (p, cloth, back) => `<path d="M-5-1C-6 9-4.6 19-3.6 26L3.6 26C4.6 18 6 8 5-1Z" fill="url(#${p}-lb)"/>${cloth ? `<path d="M-5.8-2L5.8-2L5.4 ${cloth.len}L-4.8 ${cloth.len}Z" fill="${cloth.fill}"/>` : ""}`;
+const shin = (p, sock, shoe, bare) => `<path d="M-3.6 0C-4 10-2.6 18-2.4 24L2.4 24C2.8 16 4 8 3.6 0Z" fill="url(#${p}-lb)"/>
+  ${sock ? `<path d="M-3.3 ${sock.from}L3.4 ${sock.from}L2.5 24L-2.5 24Z" fill="${sock.fill}"/>` : ""}
+  ${bare ? `<path d="M-3 22.5L6 22.5Q9.5 23.4 9.5 26L-3.4 26Z" fill="url(#${p}-lb)"/>`
+         : `<path d="M-3.4 22L7 22Q10.6 22.8 10.6 26.2L-3.8 26.2Z" fill="${shoe}"/><path d="M-3.8 25.2H10.6" stroke="#ddd" stroke-width="1.1"/>`}`;
+const upperArm = (p, sleeve) => `<path d="M-3.2-1C-3.8 7-3.2 14-2.7 18L2.7 18C3.1 12 3.8 6 3.2-1Z" fill="url(#${p}-lb)"/>${sleeve ? `<path d="M-4.2-2.4L4.2-2.4L3.8 8L-3.8 8Z" fill="${sleeve}"/>` : ""}`;
+const forearm = (p, hand) => `<path d="M-2.7 0L-2.2 15L2.2 15L2.7 0Z" fill="url(#${p}-lb)"/>${hand || `<circle cx="0" cy="16.4" r="3" fill="url(#${p}-sk)"/>`}`;
+
+// Una pierna/brazo con su articulación intermedia animable
+const leg = (side, x, y, p, o) => `<g transform="translate(${x} ${y})"><g class="thigh-${side}">${thigh(p, o.shorts)}
+  <g transform="translate(0 26)"><g class="knee-${side}">${shin(p, o.sock, o.shoe, o.bare)}</g></g></g></g>`;
+const arm = (side, x, y, p, o) => `<g transform="translate(${x} ${y})"><g class="arm-${side}">${upperArm(p, o.sleeve)}
+  <g transform="translate(0 18)"><g class="elbow-${side}">${forearm(p, o[`hand_${side}`])}${o[`prop_${side}`] || ""}</g></g></g></g>`;
+
+const TORSO = "M-7.2-52C-8.8-66-7.8-80-4.4-89.5L7.4-89.5C10.4-81 9.8-66 7.6-52Z";
+
+function figure(p, t, o) {
+  return `<g class="bob">
+    <g filter="url(#dim)">${arm("b", 1, -86, p, o)}${leg("b", 0, -52, p, o)}</g>
+    <path d="M.4-94L5.6-94L6.4-86L-.4-86Z" fill="url(#${p}-lb)"/>
+    <path d="${TORSO}" fill="${o.shirt}"/>${o.torsoDetail || ""}
+    <path d="${TORSO}" fill="url(#shine)"/>
+    ${leg("f", 0, -52, p, o)}
+    <g transform="translate(3.2 -101) scale(.82)">${head(p, t, o.hairColor)}${o.hair}</g>
+    ${arm("f", 1, -86, p, o)}
+    ${o.extra || ""}
+  </g>`;
 }
 
-// --------- piezas compartidas
-const TORSO = "M44 84C44 78 50 75 58 74L70 72Q80 77 90 72L102 74C110 75 116 78 116 84L112 120L110 142L50 142L48 120Z";
-const thighPair = (fill, stroke = "none") => `
-  <path d="M50 138L78 138L77.5 158Q64 164.5 51.5 158Z" fill="${fill}" stroke="${stroke}"/>
-  <path d="M82 138L110 138L108.5 158Q96 164.5 82.5 158Z" fill="${fill}" stroke="${stroke}"/>`;
-const shinPair = (fill) => `
-  <path d="M54 158L75 158L72.5 210L57.5 210Z" fill="${fill}"/>
-  <path d="M85 158L106 158L102.5 210L87.5 210Z" fill="${fill}"/>`;
-const shoePair = (fill, sole = "#e9e9e9") => `
-  <path d="M54 207h21q4 0 5 6l.5 5H51.5l.5-5q.5-6 2-6Z" fill="${fill}"/><rect x="51" y="217" width="29.5" height="3" rx="1.4" fill="${sole}"/>
-  <path d="M85 207h21q1.5 0 2 6l.5 5H80.5l.5-5q1-6 4-6Z" fill="${fill}"/><rect x="80" y="217" width="29.5" height="3" rx="1.4" fill="${sole}"/>`;
-const handAt = (x, y, p) => `<ellipse cx="${x}" cy="${y}" rx="6.2" ry="5.2" fill="url(#${p}-skin)"/><path d="M${x - 4} ${y + 1.5}q4 2.6 8 0" stroke="#000" stroke-opacity=".18" stroke-width=".7" fill="none"/>`;
-const restLeft = (p, sleeve) => `
-  <path d="M46 80Q37.5 84 37 100L38 122L48.5 122L52 98Z" fill="url(#${p}-limb)"/>
-  ${sleeve ? `<path d="M46 79Q37 83 36.5 97L50.5 99L53 86Z" fill="${sleeve}"/>` : ""}
-  <path d="M37 118L48.5 118L65 141L56.5 148Z" fill="url(#${p}-limb)"/>${handAt(61, 147, p)}`;
-const restRight = (p, sleeve) => `
-  <path d="M114 80Q122.5 84 123 100L122 122L111.5 122L108 98Z" fill="url(#${p}-limb)"/>
-  ${sleeve ? `<path d="M114 79Q123 83 123.5 97L109.5 99L107 86Z" fill="${sleeve}"/>` : ""}
-  <path d="M123 118L111.5 118L95 141L103.5 148Z" fill="url(#${p}-limb)"/>${handAt(99, 147, p)}`;
-const muscles = (t) => `
-  <path d="M58 86Q68 96 79 90M81 90Q92 96 102 86" stroke="${t.shade}" stroke-width="1.1" fill="none" opacity=".7"/>
-  <path d="M80 92V138M70 104q10 3 20 0M71 116q9 2.5 18 0M72 127q8 2 16 0" stroke="${t.shade}" stroke-width=".9" fill="none" opacity=".55"/>
-  <ellipse cx="68" cy="93" rx="8" ry="3" fill="${t.hi}" opacity=".25"/><ellipse cx="92" cy="93" rx="8" ry="3" fill="${t.hi}" opacity=".25"/>`;
+// ---------- los cinco deportistas
+const glove = (c) => `<circle cx="0" cy="17.4" r="4.6" fill="${c}"/><circle cx="-1.3" cy="15.8" r="1.6" fill="#fff" opacity=".25"/><rect x="-3" y="12.4" width="6" height="2.6" rx="1" fill="#f2f2f2"/>`;
+const mmaGlove = `<circle cx="0" cy="16.8" r="3.6" fill="#141414"/><rect x="-2.6" y="13" width="5.2" height="2.4" rx="1" fill="#f2f2f2"/>`;
 
-// --------- 1. Fútbol: balón dando toques en la rodilla
-const soccerBall = `<g class="prop juggle"><g class="spin">
-  <circle r="9" fill="#f5f5f5"/><circle r="9" fill="url(#ball-shade)"/>
-  <path d="M0-3.4L3.2-1 2-2.6 2 2.8-2 2.8-3.2-1Z" fill="#1d1d1d"/>
-  <path d="M0-9v5.6M8.6-2.8 3.2-1M5.3 7.3 2 2.8M-5.3 7.3-2 2.8M-8.6-2.8-3.2-1" stroke="#1d1d1d" stroke-width=".8"/>
-  <path d="M-3-8.5 0-9 3-8.5 2-6.5-2-6.5ZM8.3-1 8.9 2 7.4 4.4 6-1.6ZM-8.3-1-8.9 2-7.4 4.4-6-1.6Z" fill="#1d1d1d"/>
-</g></g>`;
-const SOCCER = athlete({
-  id: "soc", tone: "medium", hairColor: "#1b120c",
-  hair: () => `<path d="M64.5 41C63.5 26 71 21.5 80 21.5C90 21.5 97 26.5 95.5 41C94.8 35 92.5 31.5 88 30.2C83 32.4 74 31.6 69 33.6C66.5 35.5 65.2 38 64.5 41Z" fill="#1b120c"/>
-    <path d="M70 24Q80 18 92 25Q86 22.5 80 24Q75 23 70 24Z" fill="#2c1e14"/>
-    <path d="M65 40q-.4-6 1.2-9M95 40q.4-6-1.2-9" stroke="#3a2a1e" stroke-width="1.6" opacity=".6"/>`,
-  torso: (p, t) => `<path d="${TORSO}" fill="#c8102e"/><path d="${TORSO}" fill="url(#${p}-shine)"/>
-    <path d="M70 72L80 86L90 72" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/>
-    <path d="M73 73L80 83L87 73Z" fill="url(#${p}-skin)"/>
-    <text x="99" y="104" font-size="11" font-weight="800" fill="#fff" font-family="system-ui" text-anchor="middle">10</text>
-    <path d="M57 98q2 6 1 14" stroke="#000" stroke-opacity=".18" stroke-width="2" fill="none"/>`,
-  thighs: () => thighPair("#f2f2f2") + `<path d="M50 138h60v4H50z" fill="#d9d9d9"/>`,
-  shins: () => shinPair("#c8102e") + `<path d="M55 166h20M85.5 166h20" stroke="#fff" stroke-width="2.2"/>`,
-  shoes: shoePair("#111", "#e4c200"),
-  arms: (p) => restLeft(p, "#c8102e") + `
-    <path d="M114 80Q122.5 84 123.5 100L124.5 124L114.5 125L108 98Z" fill="url(#${p}-limb)"/>
-    <path d="M114 79Q123 83 123.5 97L109.5 99L107 86Z" fill="#c8102e"/>
-    <path d="M124.5 120L114.5 121L117 140L126 139Z" fill="url(#${p}-limb)"/>${handAt(121.5, 142, p)}`,
-  extra: `<defs><radialGradient id="ball-shade" cx=".35" cy=".3" r=".8"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></radialGradient></defs>
-    <g transform="translate(96 141)">${soccerBall}</g>`,
-});
-
-// --------- 2. Béisbol: lanza la bola y la atrapa con el guante
-const BASEBALL = athlete({
-  id: "bsb", tone: "fair", hairColor: "#6b4a2b",
-  hair: () => `<path d="M64 39C63 25 71 19.5 80 19.5C89 19.5 97 25 96 39Z" fill="#1c2a4a"/>
-    <path d="M64 39C63 25 71 19.5 80 19.5C89 19.5 97 25 96 39Z" fill="url(#bsb-shine)"/>
-    <path d="M80 19.5V39M71 21.5Q73 30 72 39M89 21.5Q87 30 88 39" stroke="#0f1830" stroke-width=".6" fill="none"/>
-    <circle cx="80" cy="20" r="1.3" fill="#0f1830"/>
-    <path d="M61.5 38.6Q80 34.6 98.5 38.6Q97 42.8 80 41.4Q63 42.8 61.5 38.6Z" fill="#162240"/>
-    <text x="80" y="33" font-size="7.5" font-weight="900" fill="#e8e8e8" font-family="Georgia,serif" text-anchor="middle">P</text>
-    <path d="M65 44q-1 4 0 7M95 44q1 4 0 7" stroke="#6b4a2b" stroke-width="2" opacity=".7"/>
-    <path d="M70 57Q80 66 90 57Q88 65 80 66.6Q72 65 70 57Z" fill="#6b4a2b" opacity=".35"/>`,
-  torso: (p) => `<defs><pattern id="pin" width="5" height="10" patternUnits="userSpaceOnUse"><rect width="5" height="10" fill="#f4f4f1"/><path d="M2.5 0v10" stroke="#1c2a4a" stroke-width=".6"/></pattern></defs>
-    <path d="${TORSO}" fill="url(#pin)"/><path d="${TORSO}" fill="url(#${p}-shine)"/>
-    <path d="M71 72L80 84L89 72" fill="none" stroke="#1c2a4a" stroke-width="2"/><path d="M73 73L80 82L87 73Z" fill="url(#${p}-skin)"/>
-    <path d="M80 84V142" stroke="#1c2a4a" stroke-width="1"/><circle cx="82.5" cy="96" r=".9" fill="#1c2a4a"/><circle cx="82.5" cy="110" r=".9" fill="#1c2a4a"/><circle cx="82.5" cy="124" r=".9" fill="#1c2a4a"/>
-    <path d="M49 136h62v6H49z" fill="#1c2a4a"/>`,
-  thighs: () => thighPair("#b9bcc2") + `<path d="M64 140v20M96 140v20" stroke="#1c2a4a" stroke-width="1.2" opacity=".6"/>`,
-  shins: () => shinPair("#1c2a4a"),
-  shoes: shoePair("#151515", "#f0f0f0"),
-  arms: (p) => restLeft(p, "url(#pin)") + `
-    <path d="M114 80Q122.5 84 123 100L122 122L111.5 122L108 98Z" fill="url(#${p}-limb)"/>
-    <path d="M114 79Q123 83 123.5 97L109.5 99L107 86Z" fill="url(#pin)"/>
-    <path d="M123 118L111.5 118L95 136L104 143Z" fill="url(#${p}-limb)"/>
-    <g class="glove"><path d="M86 128C86 118 92 114 98 116L106 118C113 120 115 128 112 136L109 146C106 152 94 153 89 147C86 141 86 134 86 128Z" fill="#8a4b20"/>
-    <path d="M90 126q8-6 18-2M91 132q8-4 17-1M92 138q7-3 15 0" stroke="#5e300f" stroke-width="1" fill="none"/>
-    <path d="M89 128C93 125 99 125 103 128C101 134 94 135 89 132Z" fill="#6a3613"/>
-    <path d="M86.5 129q-2 6 1 12" stroke="#c98a4d" stroke-width="1" stroke-dasharray="1.5 1.2" fill="none"/></g>`,
-  extra: `<g transform="translate(96 128)"><g class="prop toss"><circle r="4.3" fill="#fbfbf7"/><circle r="4.3" fill="url(#ball-shade-b)"/>
-    <path d="M-2.6-3.4Q-1 0-2.6 3.4M2.6-3.4Q1 0 2.6 3.4" stroke="#d2232a" stroke-width=".7" stroke-dasharray=".9 .6" fill="none"/></g></g>
-    <defs><radialGradient id="ball-shade-b" cx=".35" cy=".3" r=".8"><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></radialGradient></defs>`,
-});
-
-// --------- 3. NBA: balón girando sobre un dedo
-const NBA = athlete({
-  id: "nba", tone: "deep", hairColor: "#0d0a08",
-  hair: () => `<path d="M64.6 40C63.8 27 71 22.5 80 22.5C89 22.5 96.2 27 95.4 40C94 34 90 30 80 30C70 30 66 34 64.6 40Z" fill="#0d0a08"/>
-    <g fill="#16110c">${Array.from({ length: 14 }, (_, i) => `<circle cx="${66 + (i % 7) * 4.6}" cy="${26 + Math.floor(i / 7) * 3.2 + (i % 2)}" r="1.9"/>`).join("")}</g>
-    <path d="M64 35.5Q80 30.5 96 35.5L96 39.5Q80 34.5 64 39.5Z" fill="#f5f5f5"/>
-    <path d="M70 57Q74 65 80 66Q86 65 90 57Q89 66 80 67.2Q71 66 70 57Z" fill="#0d0a08" opacity=".55"/>
-    <path d="M76 58.6Q80 57.6 84 58.6" stroke="#0d0a08" stroke-width="1.2" opacity=".6"/>`,
-  torso: (p, t) => `<path d="${TORSO}" fill="url(#${p}-skin)"/>${muscles(t)}
-    <path d="M56 76Q58 96 52 142H108Q102 96 104 76Q96 84 92 74Q80 92 68 74Q64 84 56 76Z" fill="#1d3f8a"/>
-    <path d="M56 76Q58 96 52 142H108Q102 96 104 76Q96 84 92 74Q80 92 68 74Q64 84 56 76Z" fill="url(#${p}-shine)"/>
-    <path d="M56 76Q64 84 68 74Q80 92 92 74Q96 84 104 76" fill="none" stroke="#f08a1c" stroke-width="2"/>
-    <text x="80" y="118" font-size="20" font-weight="900" fill="#f08a1c" font-family="system-ui" text-anchor="middle" stroke="#fff" stroke-width=".6">7</text>`,
-  thighs: () => thighPair("#1d3f8a") + `<path d="M50 138h60v3H50z" fill="#f08a1c"/><path d="M52 156q12 5 25 0M83 156q12 5 25 0" stroke="#f08a1c" stroke-width="1.5" fill="none"/>`,
-  shins: (p) => `<path d="M54 158L75 158L72.5 210L57.5 210Z" fill="url(#${p}-limb)"/><path d="M85 158L106 158L102.5 210L87.5 210Z" fill="url(#${p}-limb)"/>
-    <path d="M56.5 180h17.5l-1.5 30H58ZM86.5 180h17.5l-1.5 30H88Z" fill="#f4f4f4"/>`,
-  shoes: shoePair("#f4f4f4", "#f08a1c") + `<path d="M56 211q8-3 16 0M86 211q8-3 16 0" stroke="#1d3f8a" stroke-width="1.6" fill="none"/>`,
-  arms: (p) => restLeft(p, null) + `
-    <path d="M113 80Q121 80 127 86L133 98L124 103L114 92Z" fill="url(#${p}-limb)"/>
-    <g class="spinarm"><path d="M133 98L124 103L119 68L127 66Z" fill="url(#${p}-limb)"/>
-    <ellipse cx="123" cy="64" rx="5" ry="5.6" fill="url(#${p}-skin)"/><path d="M122.5 60V49" stroke="${TONES.deep.base}" stroke-width="2.6" stroke-linecap="round"/>
-    <g transform="translate(122.5 37)"><clipPath id="nba-clip"><circle r="11.5"/></clipPath>
-      <circle r="11.5" fill="#e0701e"/><circle r="11.5" fill="url(#bb-shade)"/>
-      <g clip-path="url(#nba-clip)"><g class="seams">${[-23, -11.5, 0, 11.5, 23].map((x) => `<path d="M${x} -12Q${x + 5} 0 ${x} 12" stroke="#2a1306" stroke-width=".9" fill="none"/>`).join("")}</g>
-      <path d="M-12 0H12" stroke="#2a1306" stroke-width=".9"/></g></g></g>`,
-  extra: `<defs><radialGradient id="bb-shade" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#fff" stop-opacity=".25"/><stop offset=".5" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></radialGradient></defs>`,
-});
-
-// --------- 4. Boxeo: choca los guantes
-const glove = (cls, x, flip) => `<g class="${cls}"><g transform="translate(${x} 104)${flip ? " scale(-1 1)" : ""}">
-  <path d="M-10-6C-10-14-3-17 4-16C11-15 13-9 12-2C11 6 7 11 0 11C-7 11-10 5-10-6Z" fill="#c1121f"/>
-  <path d="M-10-6C-10-14-3-17 4-16C11-15 13-9 12-2C11 6 7 11 0 11C-7 11-10 5-10-6Z" fill="url(#box-gl)"/>
-  <path d="M-9-3Q-3-8 3-6" stroke="#7c0a13" stroke-width="1.1" fill="none"/>
-  <rect x="-7" y="9" width="14" height="7" rx="2" fill="#f4f4f4"/><path d="M-3 10v5M0 10v5M3 10v5" stroke="#bbb" stroke-width=".6"/></g></g>`;
-const BOXING = athlete({
-  id: "box", tone: "brown", hairColor: "#0e0907",
-  hair: () => `<path d="M64.8 40C64.2 28 71 23.5 80 23.5C89 23.5 95.8 28 95.2 40C94 33.5 89 30 80 30.5C71 30 66 33.5 64.8 40Z" fill="#0e0907"/>
-    <path d="M65 40q0-6 2-9M95 40q0-6-2-9" stroke="#0e0907" stroke-width="2" opacity=".5"/>
-    <path d="M75.5 57.6Q80 56.4 84.5 57.6" stroke="#0e0907" stroke-width="1.4" stroke-linecap="round" opacity=".85"/>
-    <path d="M78 63.5Q80 65 82 63.5" stroke="#0e0907" stroke-width="1.6" opacity=".8"/>`,
-  torso: (p, t) => `<path d="${TORSO}" fill="url(#${p}-skin)"/>${muscles(t)}
-    <path d="M49 134h62v8H49z" fill="#111"/><path d="M49 134h62v2H49z" fill="#d4a017"/>`,
-  over: `<path d="M56 74Q66 70 72 75L74 98Q68 100 64 96L60 80Q52 80 48 86Q50 77 56 74Z" fill="#f2f2f2"/>
-    <path d="M104 74Q94 70 88 75L86 98Q92 100 96 96L100 80Q108 80 112 86Q110 77 104 74Z" fill="#f2f2f2"/>
-    <path d="M64 96q4 2 10 2M96 96q-4 2-10 2" stroke="#cfcfcf" stroke-width="1"/>`,
-  thighs: () => thighPair("#d4a017") + `<path d="M50 138h60" stroke="#111" stroke-width="3"/><path d="M76 140v18M84 140v18" stroke="#111" stroke-width="1.6"/>`,
-  shins: (p) => `<path d="M54 158L75 158L72.5 210L57.5 210Z" fill="url(#${p}-limb)"/><path d="M85 158L106 158L102.5 210L87.5 210Z" fill="url(#${p}-limb)"/>
-    <path d="M57 186h16l-.5 24H58ZM87 186h16l-.5 24H88Z" fill="#141414"/><path d="M57.5 190h15M87.5 190h15" stroke="#fff" stroke-width="1.2"/>`,
-  shoes: shoePair("#141414", "#e6e6e6"),
-  arms: (p) => `
-    <path d="M46 80Q37.5 84 37 100L38 120L48.5 121L52 98Z" fill="url(#${p}-limb)"/>
-    <path d="M38 118L48.5 120L66 112L62 103Z" fill="url(#${p}-limb)"/>
-    <path d="M114 80Q122.5 84 123 100L122 120L111.5 121L108 98Z" fill="url(#${p}-limb)"/>
-    <path d="M122 118L111.5 120L94 112L98 103Z" fill="url(#${p}-limb)"/>
-    <defs><radialGradient id="box-gl" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></radialGradient></defs>
-    ${glove("gl-l", 67, false)}${glove("gl-r", 93, true)}`,
-});
-
-// --------- 5. MMA: puño contra la palma, pierna inquieta
-const MMA = athlete({
-  id: "mma", tone: "light", hairColor: "#3b2a1c",
-  hair: (p, t) => `<path d="M65 40C64.5 28 71 23.4 80 23.4C89 23.4 95.5 28 95 40C94 33 89 29 80 29C71 29 66 33 65 40Z" fill="${t.shade}" opacity=".35"/>
-    <ellipse cx="75" cy="30" rx="6" ry="2.6" fill="#fff" opacity=".28"/>
-    <path d="M65.5 47C66 58 71 66.5 80 68C89 66.5 94 58 94.5 47C93 53 91 56.5 88.5 57.5Q84 56.5 80 57.6Q76 56.5 71.5 57.5C69 56.5 67 53 65.5 47Z" fill="#3b2a1c"/>
-    <path d="M74.5 59.3Q80 61.4 85.5 59.3Q80 63 74.5 59.3Z" fill="${t.lip}"/>
-    <path d="M73 57.2Q80 55 87 57.2" stroke="#3b2a1c" stroke-width="1.8" stroke-linecap="round"/>
-    <path d="M94 43q2 1 2 5" stroke="${t.shade}" stroke-width="1.6" fill="none"/>`,
-  torso: (p, t) => `<path d="${TORSO}" fill="url(#${p}-skin)"/>${muscles(t)}
-    <path d="M100 84q6 8 4 20q-3-4-7-6q4-6 3-14Z" fill="#2a3b4a" opacity=".5"/>
-    <path d="M49 134h62v8H49z" fill="#111"/>`,
-  thighs: () => `<g class="jitter">${thighPair("#151515")}<path d="M50 140l6 18M110 140l-6 18" stroke="#d62828" stroke-width="4"/></g>`,
-  shins: (p) => `<path d="M54 158L75 158L72.5 210L57.5 210Z" fill="url(#${p}-limb)"/><g class="jitter"><path d="M85 158L106 158L102.5 210L87.5 210Z" fill="url(#${p}-limb)"/></g>`,
-  shoes: `<path d="M56 207h17q5 0 6 7l.5 5H54Z" fill="url(#mma-limb)"/><path d="M60 218h-3M64 219h-3" stroke="#000" stroke-opacity=".25"/>
-    <g class="jitter"><path d="M87 207h17q4 0 5 7l.5 5H84Z" fill="url(#mma-limb)"/></g>`,
-  arms: (p) => `
-    <path d="M46 80Q37.5 84 37 100L38 120L48.5 121L52 98Z" fill="url(#${p}-limb)"/>
-    <path d="M38 118L48.5 120L70 116L67 106Z" fill="url(#${p}-limb)"/>
-    <path d="M67 103Q74 99 77 104L78 118Q72 121 67 117Z" fill="#f4f4f4"/><path d="M68 108h9M68 112h9" stroke="#d6d6d6" stroke-width=".8"/>
-    <path d="M114 80Q122.5 84 123 100L122 120L111.5 121L108 98Z" fill="url(#${p}-limb)"/>
-    <g class="punch"><path d="M122 118L111.5 120L92 116L95 106Z" fill="url(#${p}-limb)"/>
-      <rect x="83" y="104" width="13" height="13" rx="4" fill="#f4f4f4"/><path d="M85 108h9M85 111.5h9M85 115h9" stroke="#cfcfcf" stroke-width=".8"/></g>`,
-});
-
-const PEOPLE = [
-  { svg: SOCCER, name: "Fútbol", color: "#38d39f" },
-  { svg: BASEBALL, name: "Béisbol", color: "#ff6b5a" },
-  { svg: NBA, name: "NBA", color: "#ff9f1a" },
-  { svg: BOXING, name: "Boxeo", color: "#ffc83d" },
-  { svg: MMA, name: "MMA", color: "#ff4d6d" },
+const RUNNERS = [
+  { id: "soc", tone: "medium", lane: 392, scale: 1.12, name: "Fútbol", o: {
+      shirt: "#c8102e", sleeve: "#c8102e", hairColor: "#1b120c", shorts: { fill: "#f2f2f2", len: 14 }, sock: { from: 6, fill: "#c8102e" }, shoe: "#111",
+      torsoDetail: `<text x="1" y="-64" font-size="10" font-weight="800" fill="#fff" font-family="system-ui" text-anchor="middle">11</text>`,
+      hair: `<path d="M-8.2-1.5C-9.6-10-3.4-13.8 2-13.4C7-13 9.6-9.6 9-5.6C6.4-8.4 1.6-8.8-1.6-7.2C-3.8-5.4-5.4-3.2-6.4-.6Z" fill="#1b120c"/>`,
+      extra: `<g transform="translate(19 -6)"><g class="ball-roll"><g class="ball-spin"><circle r="6" fill="#f5f5f5"/><path d="M0-2.3L2.2-.7 1.3 1.9-1.3 1.9-2.2-.7Z" fill="#1d1d1d"/><path d="M0-6V-2.3M5.7-1.9 2.2-.7M3.5 4.9 1.3 1.9M-3.5 4.9-1.3 1.9M-5.7-1.9-2.2-.7" stroke="#1d1d1d" stroke-width=".6"/><circle r="6" fill="url(#ballsh)"/></g></g></g>` } },
+  { id: "bsb", tone: "fair", lane: 330, scale: 1.0, name: "Béisbol", o: {
+      shirt: "url(#pin)", sleeve: "url(#pin)", hairColor: "#6b4a2b", shorts: { fill: "#b9bcc2", len: 26 }, sock: { from: 4, fill: "#1c2a4a" }, shoe: "#151515",
+      torsoDetail: `<path d="M1-89V-52" stroke="#1c2a4a" stroke-width=".7"/><path d="M-8-55H8" stroke="#1c2a4a" stroke-width="3"/>`,
+      hair: `<path d="M-8.8-3C-9.2-11-3.2-14.2 2-13.8C7-13.4 9.4-9.8 9.2-5.6L15.4-4.8Q16-3.4 14.2-3.1L-8.8-3Z" fill="#1c2a4a"/><path d="M-8.8-3C-9.2-11-3.2-14.2 2-13.8C7-13.4 9.4-9.8 9.2-5.6Z" fill="url(#shine)"/>`,
+      hand_f: `<path d="M-6 12C-7 18-4 23 1 23C6 23 8 18 7 12C6 8-4 8-6 12Z" fill="#8a4b20"/><path d="M-4 14q5-3 9 0M-4 18q5-2 9 0" stroke="#5e300f" stroke-width=".8" fill="none"/>`,
+      prop_f: `<g transform="translate(1 14)"><g class="fly-ball"><circle r="3" fill="#fbfbf7"/><path d="M-1.8-2.4Q-.7 0-1.8 2.4M1.8-2.4Q.7 0 1.8 2.4" stroke="#d2232a" stroke-width=".5" fill="none"/></g></g>` } },
+  { id: "nba", tone: "deep", lane: 300, scale: 0.94, name: "NBA", o: {
+      shirt: "#1d3f8a", sleeve: null, hairColor: "#0d0a08", shorts: { fill: "#1d3f8a", len: 22 }, sock: { from: 8, fill: "#f4f4f4" }, shoe: "#f4f4f4",
+      torsoDetail: `<path d="M-4.4-89.5Q1-80 7.4-89.5" stroke="#f08a1c" stroke-width="1.4" fill="none"/><text x="1.5" y="-62" font-size="12" font-weight="900" fill="#f08a1c" font-family="system-ui" text-anchor="middle">8</text>`,
+      hair: `<path d="M-8.4-2C-9.4-10-3.6-13.4 1.6-13.2C6.6-13 9-10 8.8-6.4C5-9-1-9.4-4-7.4C-6-5.4-7.4-3.6-8.4-2Z" fill="#0d0a08"/><path d="M-8.6-5.4Q0-9.6 9-6.6L9-4.2Q0-7.4-8.4-3Z" fill="#f4f4f4"/><path d="M-1.6 8.4C1 10.6 5 11 8.6 7.7C6 9 2 9.4-1.6 8.4Z" fill="#0d0a08" opacity=".7"/>`,
+      extra: `<g transform="translate(15 -42)"><g class="dribble"><circle r="7" fill="#e0701e"/><path d="M-7 0H7M0-7Q3.5 0 0 7M-5-5Q-2 0-5 5M5-5Q2 0 5 5" stroke="#2a1306" stroke-width=".6" fill="none"/><circle r="7" fill="url(#ballsh)"/></g></g>` } },
+  { id: "box", tone: "brown", lane: 430, scale: 1.16, name: "Boxeo", o: {
+      shirt: "url(#box-sk)", sleeve: null, hairColor: "#0e0907", shorts: { fill: "#d4a017", len: 16 }, sock: { from: 10, fill: "#141414" }, shoe: "#141414",
+      torsoDetail: `<path d="M-1-82Q4-78 8.6-82M-.4-72Q4-70 8-72M0-64Q4-62.4 8-64" stroke="#653a17" stroke-width=".7" fill="none" opacity=".7"/><path d="M-8.4-56H8.2" stroke="#111" stroke-width="3"/>`,
+      hair: `<path d="M-8.2-1.5C-9.4-10-3.4-13.2 1.8-13C6.8-12.8 9-9.8 8.8-6.4C5.6-8.6 1-8.8-2-7.4C-4.4-5.6-6-3.4-6.8-1Z" fill="#0e0907"/><path d="M8.2 4.2L9.7 4.15" stroke="#0e0907" stroke-width=".9"/>`,
+      hand_f: glove("#c1121f"), hand_b: glove("#a50f1b") } },
+  { id: "mma", tone: "light", lane: 468, scale: 1.2, name: "MMA", o: {
+      shirt: "url(#mma-sk)", sleeve: null, hairColor: "#3b2a1c", shorts: { fill: "#151515", len: 16 }, sock: null, bare: true,
+      torsoDetail: `<path d="M-1-82Q4-78 8.6-82M-.4-72Q4-70 8-72M0-64Q4-62.4 8-64" stroke="#c48d66" stroke-width=".7" fill="none" opacity=".8"/><path d="M-8.4-56H8.2" stroke="#d62828" stroke-width="2.4"/>`,
+      hair: `<ellipse cx="-1" cy="-9.4" rx="5" ry="2" fill="#fff" opacity=".3"/><path d="M-1.6 7.6C1 11.4 6 11.6 8.8 7.4L9.4 6C8.4 7.2 6.6 6.8 5.6 5.6C4 6.4 2 4.6 1.6 2.4C.4 4.6-.6 6.4-1.6 7.6Z" fill="#3b2a1c"/><path d="M8 4.2L9.8 4" stroke="#3b2a1c" stroke-width="1"/>`,
+      hand_f: mmaGlove, hand_b: mmaGlove } },
 ];
 
-const clock = `<svg viewBox="0 0 120 120" class="wclock" aria-label="Reloj">
-  <circle cx="60" cy="60" r="57" fill="#1a1f2b" stroke="#c9ced8" stroke-width="4"/>
-  <circle cx="60" cy="60" r="51" fill="#f6f4ee"/>
-  ${Array.from({ length: 60 }, (_, i) => `<rect x="59.4" y="${i % 5 ? 11 : 10}" width="${i % 5 ? 1.2 : 2.6}" height="${i % 5 ? 3 : 7}" fill="#20242e" transform="rotate(${i * 6} 60 60)"/>`).join("")}
-  ${[12, 3, 6, 9].map((n, i) => `<text x="${60 + 37 * Math.sin(i * Math.PI / 2)}" y="${60 - 37 * Math.cos(i * Math.PI / 2) + 4.5}" font-size="12" font-weight="700" fill="#20242e" text-anchor="middle" font-family="system-ui">${n}</text>`).join("")}
-  <g class="h-hour"><rect x="57.6" y="31" width="4.8" height="32" rx="2.4" fill="#20242e"/></g>
-  <g class="h-min"><rect x="58.4" y="17" width="3.2" height="46" rx="1.6" fill="#20242e"/></g>
-  <g class="h-sec"><rect x="59.4" y="13" width="1.2" height="56" fill="#e63946"/><circle cx="60" cy="60" r="3.2" fill="#e63946"/></g>
-  <circle cx="60" cy="60" r="1.4" fill="#fff"/>
-  <ellipse cx="44" cy="32" rx="26" ry="12" fill="#fff" opacity=".18" transform="rotate(-30 44 32)"/>
-</svg>`;
-
-export function waitingRoom() {
-  return `<section class="waiting" aria-label="La IA sigue analizando">
-    <div class="wclock-wrap">${clock}<div class="wclock-cap">La IA sigue analizando…</div></div>
-    <div class="bench">${PEOPLE.map((p) => `<figure>${p.svg}<figcaption style="color:${p.color}">${p.name}</figcaption></figure>`).join("")}</div>
-  </section>`;
+function runnerSvg(r) {
+  const t = TONES[r.tone];
+  return `<g transform="translate(0 ${r.lane})"><g class="mover mv-${r.id}"><g class="facer fc-${r.id}"><g transform="scale(${r.scale})">
+    <g class="run run-${r.id}">${figure(r.id, t, r.o)}</g></g></g></g></g>`;
 }
 
-/** Pone el reloj en la hora real y lo hace avanzar mientras la pantalla siga visible. */
-export function startWaitingClock(root) {
-  const svg = root.querySelector(".wclock");
-  if (!svg) return;
-  const set = (sel, deg) => svg.querySelector(sel)?.setAttribute("transform", `rotate(${deg} 60 60)`);
-  const tick = () => {
-    if (!document.contains(svg)) return clearInterval(timer);
-    const d = new Date();
-    const s = d.getSeconds(), m = d.getMinutes() + s / 60, h = (d.getHours() % 12) + m / 60;
-    set(".h-sec", s * 6); set(".h-min", m * 6); set(".h-hour", h * 30);
-  };
-  const timer = setInterval(tick, 1000);
-  tick();
+// ---------- regalo con candado
+const sparkles = [[96, 214], [244, 206], [86, 300], [256, 296], [128, 176], [214, 170], [170, 150], [106, 352], [236, 350]]
+  .map(([x, y], i) => `<path class="spark" style="animation-delay:${(i * 0.17).toFixed(2)}s" d="M${x} ${y - 9}L${x + 2.2} ${y - 2.2}L${x + 9} ${y}L${x + 2.2} ${y + 2.2}L${x} ${y + 9}L${x - 2.2} ${y + 2.2}L${x - 9} ${y}L${x - 2.2} ${y - 2.2}Z" fill="#eaffd0"/>`).join("");
+
+const giftSvg = `
+  <ellipse class="gift-floor" cx="170" cy="356" rx="86" ry="11"/>
+  <g class="gift-shake">
+    <g class="gift-lid2">
+      <path d="M170 226C156 206 136 202 134 214C132 226 152 228 170 226Z" fill="#ffc83d" stroke="#d99a00" stroke-width="1.2"/>
+      <path d="M170 226C184 206 204 202 206 214C208 226 188 228 170 226Z" fill="#ffc83d" stroke="#d99a00" stroke-width="1.2"/>
+      <rect x="106" y="226" width="128" height="28" rx="6" fill="url(#lidg)"/>
+      <rect x="161" y="226" width="18" height="28" fill="#ffc83d"/>
+      <rect x="110" y="229" width="120" height="3" rx="1.5" fill="#fff" opacity=".22"/>
+      <circle cx="170" cy="224" r="6" fill="#ffd966" stroke="#d99a00" stroke-width="1.2"/>
+    </g>
+    <rect x="114" y="252" width="112" height="104" rx="6" fill="url(#boxg)"/>
+    <rect x="114" y="252" width="112" height="104" rx="6" fill="url(#stripes)"/>
+    <rect x="114" y="252" width="112" height="8" fill="#000" opacity=".25"/>
+    <rect x="161" y="252" width="18" height="104" fill="#ffc83d"/><rect x="161" y="252" width="5" height="104" fill="#fff" opacity=".25"/>
+    <g class="lock">
+      <path class="shackle" d="M156 300V286A14 14 0 0 1 184 286V300" fill="none" stroke-width="6.5" stroke-linecap="round"/>
+      <rect class="lock-body" x="148" y="296" width="44" height="36" rx="7"/>
+      <rect x="148" y="296" width="44" height="36" rx="7" fill="url(#shine)"/>
+      <circle cx="170" cy="310" r="4.4" fill="#111" opacity=".75"/><path d="M168 312h4l1.4 9h-6.8Z" fill="#111" opacity=".75"/>
+    </g>
+  </g>
+  <g class="sparks">${sparkles}</g>`;
+
+const DEFS = `<defs>
+  <filter id="dim"><feComponentTransfer><feFuncR type="linear" slope=".72"/><feFuncG type="linear" slope=".72"/><feFuncB type="linear" slope=".72"/></feComponentTransfer></filter>
+  <linearGradient id="shine" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".25"/></linearGradient>
+  <radialGradient id="ballsh" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#fff" stop-opacity=".25"/><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".4"/></radialGradient>
+  <pattern id="pin" width="3" height="10" patternUnits="userSpaceOnUse"><rect width="3" height="10" fill="#f4f4f1"/><path d="M1.5 0v10" stroke="#1c2a4a" stroke-width=".45"/></pattern>
+  <linearGradient id="boxg" x1="0" x2="1"><stop offset="0" stop-color="#1f2a52"/><stop offset=".5" stop-color="#33447e"/><stop offset="1" stop-color="#1a2346"/></linearGradient>
+  <linearGradient id="lidg" x1="0" x2="1"><stop offset="0" stop-color="#2a3870"/><stop offset=".5" stop-color="#4357a0"/><stop offset="1" stop-color="#25315f"/></linearGradient>
+  <pattern id="stripes" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="14" fill="#fff" opacity=".05"/></pattern>
+  <radialGradient id="stageglow" cx=".5" cy=".62" r=".55"><stop class="sg" offset="0" stop-opacity=".35"/><stop class="sg" offset="1" stop-opacity="0"/></radialGradient>
+  ${RUNNERS.map((r) => gradients(r.id, TONES[r.tone])).join("")}
+  <linearGradient id="box-sk" x1="0" x2="1"><stop offset="0" stop-color="#653a17"/><stop offset=".55" stop-color="#8d5524"/><stop offset=".8" stop-color="#b27846"/><stop offset="1" stop-color="#653a17"/></linearGradient>
+  <linearGradient id="mma-sk" x1="0" x2="1"><stop offset="0" stop-color="#c48d66"/><stop offset=".55" stop-color="#e8b993"/><stop offset=".8" stop-color="#f6d6ba"/><stop offset="1" stop-color="#c48d66"/></linearGradient>
+</defs>`;
+
+/** state: "locked" (sin parley: candado rojo) o "ready" (parley listo: candado verde y destellos). */
+export function giftArena(state = "locked") {
+  const back = RUNNERS.filter((r) => r.lane < 356), front = RUNNERS.filter((r) => r.lane >= 356).sort((a, b) => a.lane - b.lane);
+  const label = state === "ready" ? "Parley listo: toca el regalo para abrirlo" : "La IA sigue analizando: el regalo se abrirá cuando haya un parley";
+  return `<div class="arena ${state}" role="img" aria-label="${label}">
+    <svg viewBox="0 168 340 312" class="arena-svg">${DEFS}
+      <rect width="340" height="480" fill="url(#stageglow)"/>
+      <path d="M0 362H340" stroke="#fff" stroke-opacity=".05"/>
+      ${back.map(runnerSvg).join("")}
+      ${giftSvg}
+      ${front.map(runnerSvg).join("")}
+    </svg>
+    ${state === "ready" ? `<div class="arena-hint">¡Parley listo! <b>Toca el regalo</b></div>` : ""}
+  </div>`;
 }

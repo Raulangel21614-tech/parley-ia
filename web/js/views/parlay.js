@@ -5,7 +5,7 @@ import {
 } from "../util.js";
 import { confetti } from "../confetti.js";
 import { whistle } from "../whistle.js";
-import { waitingRoom, startWaitingClock } from "../waiting.js";
+import { giftArena } from "../waiting.js";
 
 const NO_PARLAY_TITLE = "LA IA SIGUE ANALIZANDO. TODAVÍA NO HAY DOS OPORTUNIDADES CON SUFICIENTE VALOR.";
 const NO_VALID_TITLE = "NO HAY DOS OPORTUNIDADES VÁLIDAS EN ESTE MOMENTO. LA IA SIGUE ANALIZANDO.";
@@ -31,8 +31,7 @@ export async function renderParlay(el, _arg, alive) {
     if (e instanceof NotConfigured) {
       el.innerHTML = header(null) + `
         <div class="notice info">El backend todavía no está conectado (ETAPA 3). Mientras tanto no se muestra ninguna selección: la app nunca inventa datos.</div>
-        ${waitingRoom()}${emptyState(NO_PARLAY_TITLE, `Cuando el servidor esté configurado, el análisis se ejecutará automáticamente y aquí aparecerá el parley.${scanning}`)}`;
-      startWaitingClock(el);
+        ${giftArena("locked")}`;
       return;
     }
     throw e;
@@ -41,16 +40,12 @@ export async function renderParlay(el, _arg, alive) {
   const { parlay, legs } = data;
 
   if (!parlay) {
-    el.innerHTML = header(null) + waitingRoom() + emptyState(NO_PARLAY_TITLE, `Aún no se ha completado ningún análisis.${scanning}`);
-    startWaitingClock(el);
+    el.innerHTML = header(null) + giftArena("locked");
     return;
   }
   if (parlay.status === "no_parlay") {
-    el.innerHTML = header(parlay) + waitingRoom() + emptyState(NO_VALID_TITLE,
-      `${parlay.message ? esc(parlay.message) + "<br><br>" : ""}
-       Último análisis: ${esc(fmtDateTime(parlay.analyzed_at))}${isNum(parlay.candidates_count) ? ` · ${parlay.candidates_count} mercados evaluados` : ""}.
-       <br><a href="#/analysis" style="color:var(--accent)">Ver mercados analizados</a>${scanning}`);
-    startWaitingClock(el);
+    // Sin cartel: solo el regalo con el candado rojo (el detalle del análisis está en la pestaña Análisis)
+    el.innerHTML = header(parlay) + giftArena("locked");
     return;
   }
   // Integridad: un parley publicado debe tener exactamente dos patas.
@@ -70,44 +65,22 @@ export async function renderParlay(el, _arg, alive) {
 
 // ---------------- Caja de regalo ----------------
 function renderGift(el, parlay, legs) {
-  el.innerHTML = header(parlay) + `
-    <div class="gift-stage">
-      <div>
-        <button class="gift" id="gift" aria-label="Abrir el parley de hoy">
-          <div class="gift-glow"></div>
-          <div class="gift-lid"><div class="gift-ribbon-v"></div><div class="gift-bow"></div></div>
-          <div class="gift-body"><div class="gift-ribbon-v"></div></div>
-          <div class="gift-badge">PARLEY LISTO</div>
-          <div class="gift-icons">${["soccer", "baseball", "football", "basketball", "soccer", "basketball", "baseball", "football"]
-            .map((s) => `<span>${sportIcon(s)}</span>`).join("")}</div>
-        </button>
-        <div class="gift-hint">Tu parley de hoy está listo.<br><b>Toca la caja para abrirlo</b></div>
-      </div>
-    </div>`;
+  // Mismo escenario que la espera, pero con el candado verde abierto y destellos
+  el.innerHTML = header(parlay) + `<button class="arena-btn" id="gift" aria-label="Abrir el parley de hoy">${giftArena("ready")}</button>`;
   const gift = el.querySelector("#gift");
+  const arena = gift.querySelector(".arena");
   gift.addEventListener("click", () => {
     if (gift.dataset.busy) return;
     gift.dataset.busy = "1";
     whistle(); // dentro del toque: iOS solo permite sonido así
     if (!isFixtureMode()) localStorage.setItem(REVEAL_KEY, parlay.id);
-    gift.classList.add("opening");
+    arena.classList.add("opening");
     setTimeout(() => {
-      gift.classList.remove("opening");
-      gift.classList.add("open");
       confetti();
-      gift.querySelectorAll(".gift-icons span").forEach((s, i, all) => {
-        const a = (i / all.length) * Math.PI * 2 - Math.PI / 2;
-        const r = 120 + Math.random() * 70;
-        s.style.setProperty("--dx", `${Math.cos(a) * r}px`);
-        s.style.setProperty("--dy", `${Math.sin(a) * r - 40}px`);
-        s.style.setProperty("--rot", `${(Math.random() - 0.5) * 540}deg`);
-        s.style.animationDelay = `${i * 30}ms`;
-        s.classList.add("fly");
-      });
-      gift.classList.add("gone");
-      el.querySelector(".gift-hint").style.opacity = "0";
-      setTimeout(() => renderCards(el, parlay, legs, true), 1000);
-    }, 480);
+      const hint = arena.querySelector(".arena-hint");
+      if (hint) hint.style.opacity = "0";
+      setTimeout(() => renderCards(el, parlay, legs, true), 900);
+    }, 500);
   });
 }
 
