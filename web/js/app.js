@@ -9,6 +9,7 @@ import { renderStats } from "./views/stats.js";
 import { renderSettings } from "./views/settings.js";
 import { ensureUnlocked, relock } from "./lock.js";
 import * as music from "./music.js";
+import { L, applyStaticTexts } from "./i18n.js";
 
 const view = document.getElementById("view");
 
@@ -42,7 +43,7 @@ async function route(silent = false) {
   } catch (e) {
     if (token !== renderToken) return;
     console.error(e);
-    view.innerHTML = `<div class="notice err">No se pudo cargar esta sección: ${esc(e.message)}</div>`;
+    view.innerHTML = `<div class="notice err">${L("No se pudo cargar esta sección", "Could not load this section")}: ${esc(e.message)}</div>`;
   }
   if (token !== renderToken) return;
   if (silent) window.scrollTo(0, keepY);
@@ -53,17 +54,17 @@ async function route(silent = false) {
 async function refreshStatus() {
   const el = document.getElementById("data-status");
   if (!isConfigured() && !isFixtureMode()) {
-    el.innerHTML = `<span class="dot" style="background:var(--text-3)"></span> Backend no conectado`;
+    el.innerHTML = `<span class="dot" style="background:var(--text-3)"></span> ${L("Backend no conectado", "Backend not connected")}`;
     return;
   }
   try {
     const rows = await getSourcesStatus();
-    if (!rows?.length) { el.innerHTML = `<span class="dot" style="background:var(--yellow)"></span> Sin datos de fuentes todavía`; return; }
+    if (!rows?.length) { el.innerHTML = `<span class="dot" style="background:var(--yellow)"></span> ${L("Sin datos de fuentes todavía", "No source data yet")}`; return; }
     const down = rows.filter((r) => !r.ok);
     const latest = rows.map((r) => r.last_success).filter(Boolean).sort().pop();
     el.innerHTML = down.length
-      ? `<span class="dot" style="background:var(--yellow)"></span> ${down.length} fuente(s) con problemas`
-      : `<span class="dot" style="background:var(--green)"></span> Fuentes OK · ${esc(ago(latest))}`;
+      ? `<span class="dot" style="background:var(--yellow)"></span> ${L(`${down.length} fuente(s) con problemas`, `${down.length} source(s) with problems`)}`
+      : `<span class="dot" style="background:var(--green)"></span> ${L("Fuentes OK", "Sources OK")} · ${esc(ago(latest))}`;
   } catch (e) {
     el.innerHTML = `<span class="dot" style="background:var(--red)"></span> ${esc(e.message)}`;
   }
@@ -79,7 +80,7 @@ function setupMusic() {
     btn.innerHTML = on ? SPEAKER_ON : SPEAKER_OFF;
     btn.classList.toggle("on", on);
     btn.setAttribute("aria-pressed", String(on));
-    btn.setAttribute("aria-label", on ? "Silenciar la música de fondo" : "Activar la música de fondo");
+    btn.setAttribute("aria-label", on ? L("Silenciar la música de fondo", "Mute background music") : L("Activar la música de fondo", "Turn on background music"));
   };
   paint();
   btn.addEventListener("click", () => { music.setEnabled(!music.isEnabled()); paint(); });
@@ -90,6 +91,7 @@ function setupMusic() {
 
 async function boot() {
   // Contraseña cada vez que se entra; la app se carga detrás de las puertas.
+  applyStaticTexts();
   ensureUnlocked();
   setupMusic();
   const params = new URLSearchParams(location.search);

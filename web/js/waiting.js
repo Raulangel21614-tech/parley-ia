@@ -183,7 +183,8 @@ const DEFS = `<defs>
 </defs>`;
 
 // ---------- título animado y la letra que se cae
-const TITLE = "Parlay de hoy";
+import { L } from "./i18n.js";
+const TITLE = L("Parlay de hoy", "Today's Parlay");
 const TITLE_Y = 150;          // línea base del título (coordenadas del SVG)
 const WORK_LANE = 374;        // los de atrás pasan delante del regalo para ayudar
 const GIFT_TOP = 240;         // por aquí sale la escalera del regalo
@@ -611,7 +612,7 @@ const GRASS = (() => {
 /** state: "locked" (sin parlay: candado rojo) o "ready" (parlay listo: candado verde y destellos). */
 export function giftArena(state = "locked") {
   const back = RUNNERS.filter((r) => r.lane < 356), front = RUNNERS.filter((r) => r.lane >= 356).sort((a, b) => a.lane - b.lane);
-  const label = state === "ready" ? "Parlay listo: toca el regalo para abrirlo" : "La IA sigue analizando: el regalo se abrirá cuando haya un parlay";
+  const label = state === "ready" ? L("Parlay listo: toca el regalo para abrirlo", "Parlay ready: tap the gift to open it") : L("La IA sigue analizando: el regalo se abrirá cuando haya un parlay", "The AI is still analyzing: the gift will open when there is a parlay");
   return `<div class="arena ${state}" role="img" aria-label="${label}">
     <svg viewBox="0 56 340 552" preserveAspectRatio="xMidYMid meet" class="arena-svg">${DEFS}
       ${STADIUM}
@@ -621,6 +622,6 @@ export function giftArena(state = "locked") {
       ${giftSvg}
       ${front.map(runnerSvg).join("")}
     </svg>
-    ${state === "ready" ? `<div class="arena-hint">¡Parlay listo! <b>Toca el regalo</b></div>` : ""}
+    ${state === "ready" ? `<div class="arena-hint">${L("¡Parlay listo! <b>Toca el regalo</b>", "Parlay ready! <b>Tap the gift</b>")}</div>` : ""}
   </div>`;
 }

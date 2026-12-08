@@ -4,6 +4,8 @@
 // OJO: es una cerradura de la interfaz, no seguridad fuerte: el código de la web es público.
 // Por eso aquí solo se guarda la huella SHA-256 (con sal) de la contraseña, nunca la contraseña.
 
+import { L } from "./i18n.js";
+
 const SALT = "parley-ia:";
 const HASH = "02c34c192ff49a5465b4a8550a71aaae488dc6f9f6cd90309612cbda35df3e46";
 const MAX_FAILS = 5, COOLDOWN = 30_000;
@@ -100,19 +102,19 @@ export function ensureUnlocked() {
   el.className = "lock";
   el.setAttribute("role", "dialog");
   el.setAttribute("aria-modal", "true");
-  el.setAttribute("aria-label", "Introduce la contraseña");
+  el.setAttribute("aria-label", L("Introduce la contraseña", "Enter the passcode"));
   el.innerHTML = `
     <div class="door door-l">${leaf}</div>
     <div class="door door-r">${leaf}</div>
     <div class="lock-ui">
       <img class="lock-logo" src="icons/icon.svg" alt="" width="58" height="58">
       <div class="lock-title">Parlay IA</div>
-      <div class="lock-sub" aria-live="polite">Introduce la contraseña</div>
+      <div class="lock-sub" aria-live="polite">${L("Introduce la contraseña", "Enter the passcode")}</div>
       <div class="pin">${'<span class="pin-box"></span>'.repeat(4)}</div>
       <div class="pad">
         ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button type="button" data-k="${n}">${n}</button>`).join("")}
         <span></span><button type="button" data-k="0">0</button>
-        <button type="button" data-k="del" class="pad-del" aria-label="Borrar">⌫</button>
+        <button type="button" data-k="del" class="pad-del" aria-label="${L("Borrar", "Delete")}">⌫</button>
       </div>
     </div>`;
   document.body.appendChild(el);
@@ -131,7 +133,7 @@ export function ensureUnlocked() {
       unlocked = true;
       window.dispatchEvent(new Event("app-unlocked"));
       el.classList.add("ok");
-      sub.textContent = "¡Bienvenido!";
+      sub.textContent = L("¡Bienvenido!", "Welcome!");
       setTimeout(() => { el.classList.add("open"); doorSound(); }, 350);
       setTimeout(() => {
         el.remove();
@@ -142,14 +144,14 @@ export function ensureUnlocked() {
     }
     fails++;
     el.classList.add("bad");
-    if (fails >= MAX_FAILS) { blockedUntil = Date.now() + COOLDOWN; fails = 0; sub.textContent = "Demasiados intentos. Espera 30 segundos."; }
-    else sub.textContent = "Contraseña incorrecta";
+    if (fails >= MAX_FAILS) { blockedUntil = Date.now() + COOLDOWN; fails = 0; sub.textContent = L("Demasiados intentos. Espera 30 segundos.", "Too many attempts. Wait 30 seconds."); }
+    else sub.textContent = L("Contraseña incorrecta", "Wrong passcode");
     setTimeout(() => { el.classList.remove("bad"); code = ""; paint(); busy = false; }, 600);
   }
 
   function press(k) {
     if (busy) return;
-    if (Date.now() < blockedUntil) { sub.textContent = "Demasiados intentos. Espera 30 segundos."; return; }
+    if (Date.now() < blockedUntil) { sub.textContent = L("Demasiados intentos. Espera 30 segundos.", "Too many attempts. Wait 30 seconds."); return; }
     clickSound();
     if (k === "del") code = code.slice(0, -1);
     else if (code.length < 4) code += k;

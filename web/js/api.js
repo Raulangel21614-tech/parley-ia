@@ -1,8 +1,9 @@
+import { L } from "./i18n.js";
 // Acceso de solo lectura a Supabase (PostgREST). Sin SDK: fetch directo.
 // Si el backend no está configurado, las funciones lanzan NotConfigured y la UI lo muestra.
 // En modo prueba (?fixture=1) se usan datos ficticios claramente marcados.
 
-export class NotConfigured extends Error { constructor() { super("Backend no configurado"); this.code = "not_configured"; } }
+export class NotConfigured extends Error { constructor() { super(L("Backend no configurado", "Backend not configured")); this.code = "not_configured"; } }
 export class ApiError extends Error { constructor(msg, status) { super(msg); this.status = status; } }
 
 const cfg = () => window.APP_CONFIG || {};
@@ -31,7 +32,7 @@ async function rest(path, { method = "GET", body } = {}) {
       cache: "no-store",
     });
   } catch {
-    throw new ApiError("Sin conexión con la base de datos", 0);
+    throw new ApiError(L("Sin conexión con la base de datos", "No connection to the database"), 0);
   }
   if (!res.ok) {
     let msg = `Error ${res.status}`;
@@ -63,9 +64,9 @@ export async function getLatestParlay() {
 
 export async function getPrediction(id) {
   if (fixtureMode) return fixtures.prediction(id);
-  if (!/^[0-9a-f-]{36}$/i.test(id)) throw new ApiError("Identificador inválido", 400);
+  if (!/^[0-9a-f-]{36}$/i.test(id)) throw new ApiError(L("Identificador inválido", "Invalid identifier"), 400);
   const [p] = await rest(`predictions?select=*&id=eq.${id}`);
-  if (!p) throw new ApiError("Predicción no encontrada", 404);
+  if (!p) throw new ApiError(L("Predicción no encontrada", "Prediction not found"), 404);
   const updates = await rest(`prediction_updates?select=*&prediction_id=eq.${id}&order=created_at`);
   return { ...p, updates: updates || [] };
 }

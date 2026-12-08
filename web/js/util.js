@@ -1,4 +1,5 @@
 // Utilidades compartidas: formato, seguridad HTML, iconos y matemáticas de Kalshi.
+import { L, locale } from "./i18n.js";
 
 export const esc = (v) =>
   String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -22,17 +23,17 @@ export const fmtDateTime = (iso) => {
   if (!iso) return "—";
   const d = new Date(iso);
   if (isNaN(d)) return "—";
-  return d.toLocaleString("es", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: TZ });
+  return d.toLocaleString(locale, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: TZ });
 };
-export const fmtTime = (iso) => (iso ? new Date(iso).toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" }) : "—");
-export const fmtDate = (iso) => (iso ? new Date(iso).toLocaleDateString("es", { day: "numeric", month: "short", year: "numeric" }) : "—");
+export const fmtTime = (iso) => (iso ? new Date(iso).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" }) : "—");
+export const fmtDate = (iso) => (iso ? new Date(iso).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" }) : "—");
 export const ago = (iso) => {
-  if (!iso) return "nunca";
+  if (!iso) return L("nunca", "never");
   const s = (Date.now() - new Date(iso).getTime()) / 1000;
-  if (s < 60) return "hace segundos";
-  if (s < 3600) return `hace ${Math.round(s / 60)} min`;
-  if (s < 86400) return `hace ${Math.round(s / 3600)} h`;
-  return `hace ${Math.round(s / 86400)} d`;
+  if (s < 60) return L("hace segundos", "seconds ago");
+  if (s < 3600) return L(`hace ${Math.round(s / 60)} min`, `${Math.round(s / 60)} min ago`);
+  if (s < 86400) return L(`hace ${Math.round(s / 3600)} h`, `${Math.round(s / 3600)} h ago`);
+  return L(`hace ${Math.round(s / 86400)} d`, `${Math.round(s / 86400)} d ago`);
 };
 
 export const initials = (name) =>
@@ -78,9 +79,9 @@ export const kalshiMarketUrl = (p) => {
 
 // ---------- Etiquetas ----------
 export const LIGHT = {
-  green: { label: "VERDE", cls: "light-green", desc: "Respaldo estadístico sólido" },
-  yellow: { label: "AMARILLO", cls: "light-yellow", desc: "Incertidumbre o información pendiente" },
-  red: { label: "ROJO", cls: "light-red", desc: "Descartada" },
+  green: { label: L("VERDE", "GREEN"), cls: "light-green", desc: L("Respaldo estadístico sólido", "Solid statistical support") },
+  yellow: { label: L("AMARILLO", "YELLOW"), cls: "light-yellow", desc: L("Incertidumbre o información pendiente", "Uncertainty or pending information") },
+  red: { label: L("ROJO", "RED"), cls: "light-red", desc: L("Descartada", "Discarded") },
 };
 export const lightBadge = (l) => {
   const x = LIGHT[l];
@@ -89,23 +90,23 @@ export const lightBadge = (l) => {
 
 export const STATUS_TXT = {
   active: "",
-  price_moved: "El precio cambió desde la publicación. Recalculando valor.",
-  invalidated: "Selección invalidada tras nueva información. Se conserva para el historial.",
-  closed: "Mercado cerrado.",
+  price_moved: L("El precio cambió desde la publicación. Recalculando valor.", "The price changed since publication. Recalculating value."),
+  invalidated: L("Selección invalidada tras nueva información. Se conserva para el historial.", "Pick invalidated after new information. Kept for the history."),
+  closed: L("Mercado cerrado.", "Market closed."),
 };
 
 export const SPORT = {
-  soccer: { name: "Fútbol", color: "#38d39f" },
-  baseball: { name: "Béisbol", color: "#ff6b5a" },
-  football: { name: "Fútbol americano", color: "#c08457" },
-  basketball: { name: "Baloncesto", color: "#ff9f1a" },
+  soccer: { name: L("Fútbol", "Soccer"), color: "#38d39f" },
+  baseball: { name: L("Béisbol", "Baseball"), color: "#ff6b5a" },
+  football: { name: L("Fútbol americano", "Football"), color: "#c08457" },
+  basketball: { name: L("Baloncesto", "Basketball"), color: "#ff9f1a" },
   hockey: { name: "Hockey", color: "#6cb8ff" },
-  tennis: { name: "Tenis", color: "#d4ff3a" },
+  tennis: { name: L("Tenis", "Tennis"), color: "#d4ff3a" },
   golf: { name: "Golf", color: "#7bd88f" },
   mma: { name: "MMA", color: "#ff4d6d" },
-  other: { name: "Otro", color: "#a78bfa" },
+  other: { name: L("Otro", "Other"), color: "#a78bfa" },
 };
-export const sportOf = (s) => SPORT[s] || { ...SPORT.other, name: s || "Otro" };
+export const sportOf = (s) => SPORT[s] || { ...SPORT.other, name: s || L("Otro", "Other") };
 
 export const SPORT_ICON = {
   soccer: `<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="#f4f6fa"/><path fill="#111827" d="m16 9 4.8 3.5-1.8 5.7h-6l-1.8-5.7zM16 2.2v3.6l-3.4 2.5-3.6-1.3A14 14 0 0 1 16 2.2Zm0 0a14 14 0 0 1 7 4.8l-3.6 1.3L16 5.8M3.3 12.6l2.9 1.1.9 4.3-2.4 3A14 14 0 0 1 3.3 12.6Zm25.4 0a14 14 0 0 1-1.4 8.4l-2.4-3 .9-4.3ZM9.3 27.6l1.1-3.5 4-1.4h3.2l4 1.4 1.1 3.5a14 14 0 0 1-13.4 0Z"/></svg>`,
@@ -179,7 +180,7 @@ export function openSheet(title, html, onMount) {
   root.innerHTML = `<div class="modal-back" data-close></div>
     <section class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}">
       <div class="sheet-grab"></div>
-      <div class="sheet-head"><h2>${esc(title)}</h2><button class="close-x" data-close aria-label="Cerrar">✕</button></div>
+      <div class="sheet-head"><h2>${esc(title)}</h2><button class="close-x" data-close aria-label="${L("Cerrar", "Close")}">✕</button></div>
       <div class="sheet-body">${html}</div>
     </section>`;
   const close = () => { root.innerHTML = ""; document.removeEventListener("keydown", onKey); };
@@ -198,11 +199,11 @@ export const emptyState = (title, text, icon = "") => `
   </div>`;
 
 export const MARKET_TYPE = {
-  moneyline: "Ganador", spread: "Hándicap", total: "Total", btts: "Ambos marcan",
-  player_points: "Puntos", player_assists: "Asistencias", player_rebounds: "Rebotes", player_threes: "Triples",
-  player_rush_yds: "Yardas por tierra", player_rec_yds: "Yardas por recepción", player_receptions: "Recepciones",
-  player_pass_yds: "Yardas de pase", player_td: "Touchdown", pitcher_strikeouts: "Ponches", batter_hits: "Hits",
-  player_goals: "Goles", other: "Otro",
+  moneyline: L("Ganador", "Winner"), spread: L("Hándicap", "Spread"), total: "Total", btts: L("Ambos marcan", "Both teams score"),
+  player_points: L("Puntos", "Points"), player_assists: L("Asistencias", "Assists"), player_rebounds: L("Rebotes", "Rebounds"), player_threes: L("Triples", "Threes"),
+  player_rush_yds: L("Yardas por tierra", "Rushing yards"), player_rec_yds: L("Yardas por recepción", "Receiving yards"), player_receptions: L("Recepciones", "Receptions"),
+  player_pass_yds: L("Yardas de pase", "Passing yards"), player_td: "Touchdown", pitcher_strikeouts: L("Ponches", "Strikeouts"), batter_hits: "Hits",
+  player_goals: L("Goles", "Goals"), other: L("Otro", "Other"),
 };
 export const marketTypeName = (t) => MARKET_TYPE[t] || t || "—";
 

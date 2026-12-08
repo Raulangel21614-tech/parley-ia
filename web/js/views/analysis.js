@@ -1,18 +1,19 @@
 import { getLatestCandidates, NotConfigured } from "../api.js";
 import { esc, pct, cents, signed, fmtDateTime, lightBadge, sportIcon, sportOf, emptyState, marketTypeName, selectionTitle } from "../util.js";
+import { L } from "../i18n.js";
 
 export async function renderAnalysis(el, _a, alive) {
-  const head = (meta = "") => `<div class="page-head"><div><div class="eyebrow">Mercados investigados</div><h1 class="page-title">Análisis</h1></div><div class="page-meta">${meta}</div></div>`;
+  const head = (meta = "") => `<div class="page-head"><div><div class="eyebrow">${L("Mercados investigados", "Markets researched")}</div><h1 class="page-title">${L("Análisis", "Analysis")}</h1></div><div class="page-meta">${meta}</div></div>`;
   let data;
   try { data = await getLatestCandidates(); }
   catch (e) {
     if (!alive()) return;
-    if (e instanceof NotConfigured) { el.innerHTML = head() + emptyState("Backend no conectado", "Aquí verás cada mercado de Kalshi evaluado por el modelo, con su precio, probabilidad y motivo de descarte."); return; }
+    if (e instanceof NotConfigured) { el.innerHTML = head() + emptyState(L("Backend no conectado", "Backend not connected"), L("Aquí verás cada mercado de Kalshi evaluado por el modelo, con su precio, probabilidad y motivo de descarte.", "Here you will see every Kalshi market evaluated by the model, with its price, probability and reason for rejection.")); return; }
     throw e;
   }
   if (!alive()) return;
   const { run_at, rows } = data;
-  if (!rows.length) { el.innerHTML = head() + emptyState("Todavía no hay análisis", "El primer análisis aparecerá tras la próxima ejecución del servidor."); return; }
+  if (!rows.length) { el.innerHTML = head() + emptyState(L("Todavía no hay análisis", "No analysis yet"), L("El primer análisis aparecerá tras la próxima ejecución del servidor.", "The first analysis will appear after the next server run.")); return; }
 
   const sports = [...new Set(rows.map((r) => r.sport))];
   let counts = data.counts, total = data.total;
@@ -24,16 +25,16 @@ export async function renderAnalysis(el, _a, alive) {
   const titleOf = (r) => selectionTitle(r);
   let fSport = "all", fLight = "all", q = "";
 
-  el.innerHTML = head(`Ejecución: ${esc(fmtDateTime(run_at))}`) + `
+  el.innerHTML = head(`${L("Ejecución", "Run")}: ${esc(fmtDateTime(run_at))}`) + `
     <div class="kpis" style="margin-bottom:14px">
-      <div class="kpi"><div class="k">Evaluados</div><div class="v">${total}</div></div>
-      <div class="kpi"><div class="k">Verdes</div><div class="v" style="color:var(--green)">${counts.green}</div></div>
-      <div class="kpi"><div class="k">Amarillos</div><div class="v" style="color:var(--yellow)">${counts.yellow}</div></div>
-      <div class="kpi"><div class="k">Rojos</div><div class="v" style="color:var(--red)">${counts.red}</div></div>
+      <div class="kpi"><div class="k">${L("Evaluados", "Evaluated")}</div><div class="v">${total}</div></div>
+      <div class="kpi"><div class="k">${L("Verdes", "Green")}</div><div class="v" style="color:var(--green)">${counts.green}</div></div>
+      <div class="kpi"><div class="k">${L("Amarillos", "Yellow")}</div><div class="v" style="color:var(--yellow)">${counts.yellow}</div></div>
+      <div class="kpi"><div class="k">${L("Rojos", "Red")}</div><div class="v" style="color:var(--red)">${counts.red}</div></div>
     </div>
-    <div class="seg" id="fs"><button data-v="all" class="on">Todos</button>${sports.map((s) => `<button data-v="${esc(s)}">${esc(sportOf(s).name)}</button>`).join("")}</div>
-    <div class="seg" id="fl"><button data-v="all" class="on">Todo</button><button data-v="green">Verde</button><button data-v="yellow">Amarillo</button><button data-v="red">Rojo</button></div>
-    <label class="field"><input id="q" type="search" placeholder="Buscar jugador, equipo o contrato" autocomplete="off"></label>
+    <div class="seg" id="fs"><button data-v="all" class="on">${L("Todos", "All")}</button>${sports.map((s) => `<button data-v="${esc(s)}">${esc(sportOf(s).name)}</button>`).join("")}</div>
+    <div class="seg" id="fl"><button data-v="all" class="on">${L("Todo", "All")}</button><button data-v="green">${L("Verde", "Green")}</button><button data-v="yellow">${L("Amarillo", "Yellow")}</button><button data-v="red">${L("Rojo", "Red")}</button></div>
+    <label class="field"><input id="q" type="search" placeholder="${L("Buscar jugador, equipo o contrato", "Search player, team or contract")}" autocomplete="off"></label>
     <div id="list"></div>`;
 
   const draw = () => {
@@ -48,8 +49,8 @@ export async function renderAnalysis(el, _a, alive) {
           <div class="r-sub">${esc(r.competition || "")} · ${esc(marketTypeName(r.market_type))} · ${esc(fmtDateTime(r.event_start))}</div>
           ${r.reject_reason ? `<div class="r-sub" style="color:var(--text-2)">${esc(r.reject_reason)}</div>` : ""}
         </div>
-        <div class="r-right">${lightBadge(r.light)}<div style="margin-top:4px">${cents(r.price_ask)} · IA ${pct(r.model_prob, 0)}</div><div class="${r.ev_per_contract >= 0 ? "pos" : "neg"}">${signed(r.ev_per_contract, 1, 100, "¢")}</div></div>
-      </div>`).join("")}</div>${shown.length > 200 ? `<p class="faint">Mostrando 200 de ${shown.length}.</p>` : ""}` : `<p class="faint">Ningún mercado coincide con el filtro.</p>`;
+        <div class="r-right">${lightBadge(r.light)}<div style="margin-top:4px">${cents(r.price_ask)} · ${L("IA", "AI")} ${pct(r.model_prob, 0)}</div><div class="${r.ev_per_contract >= 0 ? "pos" : "neg"}">${signed(r.ev_per_contract, 1, 100, "¢")}</div></div>
+      </div>`).join("")}</div>${shown.length > 200 ? `<p class="faint">${L(`Mostrando 200 de ${shown.length}.`, `Showing 200 of ${shown.length}.`)}</p>` : ""}` : `<p class="faint">${L("Ningún mercado coincide con el filtro.", "No market matches the filter.")}</p>`;
   };
   const seg = (id, set) => el.querySelectorAll(`#${id} button`).forEach((b) => b.addEventListener("click", () => {
     set(b.dataset.v); el.querySelectorAll(`#${id} button`).forEach((x) => x.classList.toggle("on", x === b)); draw();
