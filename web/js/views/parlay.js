@@ -4,6 +4,7 @@ import {
   STATUS_TXT, openSheet, copyText, toast, emptyState, positionFor, kalshiMarketUrl, marketTypeName, isNum, selectionTitle,
 } from "../util.js";
 import { confetti } from "../confetti.js";
+import { whistle } from "../whistle.js";
 
 const NO_PARLAY_TITLE = "LA IA SIGUE ANALIZANDO. TODAVÍA NO HAY DOS OPORTUNIDADES CON SUFICIENTE VALOR.";
 const NO_VALID_TITLE = "NO HAY DOS OPORTUNIDADES VÁLIDAS EN ESTE MOMENTO. LA IA SIGUE ANALIZANDO.";
@@ -83,6 +84,7 @@ function renderGift(el, parlay, legs) {
   gift.addEventListener("click", () => {
     if (gift.dataset.busy) return;
     gift.dataset.busy = "1";
+    whistle(); // dentro del toque: iOS solo permite sonido así
     if (!isFixtureMode()) localStorage.setItem(REVEAL_KEY, parlay.id);
     gift.classList.add("opening");
     setTimeout(() => {

@@ -1,5 +1,6 @@
 import { getSourcesStatus, getSettings, isConfigured, isFixtureMode, NotConfigured } from "../api.js";
 import { esc, ago, fmtDateTime, toast, pct } from "../util.js";
+import { whistle, whistleEnabled, setWhistleEnabled } from "../whistle.js";
 import { pushSupport, currentSubscription, enablePush, disablePush, isIOS, isStandalone } from "../push.js";
 
 function pushStatusText(support, sub) {
@@ -41,6 +42,8 @@ export async function renderSettings(el, _a, alive) {
         <label class="switch"><input type="checkbox" id="dark" ${document.documentElement.dataset.theme !== "light" ? "checked" : ""}><i></i></label></div>
       <div class="toggle"><div><div class="t-label">Volver a mostrar la caja de regalo</div><div class="t-sub">La animación aparece una sola vez por parley nuevo</div></div>
         <button class="btn" id="reset-gift" style="padding:8px 12px">Restablecer</button></div>
+      <div class="toggle"><div><div class="t-label">Silbato al abrir el parley</div><div class="t-sub">Suena dentro de la app (respeta el modo silencio) · <a href="#" id="whistle-test" style="color:var(--accent)">Probar</a></div></div>
+        <label class="switch"><input type="checkbox" id="whistle" ${whistleEnabled() ? "checked" : ""}><i></i></label></div>
       <div class="toggle"><div><div class="t-label">Ver demo de la caja de regalo</div><div class="t-sub">Datos ficticios con franja roja; no se guarda nada</div></div>
         <a class="btn" href="./?fixture=1#/parlay" style="padding:8px 12px;text-decoration:none">Ver demo</a></div>
     </div>
@@ -87,6 +90,15 @@ export async function renderSettings(el, _a, alive) {
     const t = e.target.checked ? "dark" : "light";
     document.documentElement.dataset.theme = t;
     localStorage.setItem("theme", t);
+  });
+  el.querySelector("#whistle").addEventListener("change", (e) => {
+    setWhistleEnabled(e.target.checked);
+    if (e.target.checked) whistle();
+  });
+  el.querySelector("#whistle-test").addEventListener("click", (e) => {
+    e.preventDefault();
+    if (!whistleEnabled()) { toast("Activa primero el silbato"); return; }
+    whistle();
   });
   el.querySelector("#reset-gift").addEventListener("click", () => { localStorage.removeItem("revealed_parlay_id"); toast("La caja se mostrará de nuevo"); });
   const push = el.querySelector("#push");
