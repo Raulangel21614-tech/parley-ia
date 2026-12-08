@@ -38,20 +38,47 @@
   <main id="view" class="view" tabindex="-1"></main>
 
   <nav class="tabbar" aria-label="Secciones">
-    <a href="#/parlay" data-nav="parlay"><span class="ti">
-      <svg viewBox="0 0 24 24"><path fill="currentColor" d="M20 7h-2.2A3 3 0 0 0 12 4.4 3 3 0 0 0 6.2 7H4a1 1 0 0 0-1 1v3a1 1 0 0 0 1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1Zm-5-1a1 1 0 1 1 0 2h-2a2 2 0 0 1 2-2ZM9 6a2 2 0 0 1 2 2H9a1 1 0 1 1 0-2Zm-4 3h6v2H5Zm1 4h5v7H6Zm7 7v-7h5v7Zm6-9h-6V9h6Z"/></svg>
+    <!-- Iconos a color. Los que saltan llevan la clase «hop» (respeta «reducir movimiento» del iPhone). -->
+    <a href="#/parlay" data-nav="parlay"><span class="ti hop" style="--d:0s">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <!-- caja de regalo: tapa y cuerpo rojos, cinta y lazo dorados -->
+        <path d="M7.6 6.3C6.3 4.6 7.4 2.6 9.2 3c1.3.3 2.2 2 2.8 3.4-1.6.2-3.4.3-4.4-.1Z" fill="#ffc83d" stroke="#d99a00" stroke-width=".6"/>
+        <path d="M16.4 6.3c1.3-1.7.2-3.7-1.6-3.3-1.3.3-2.2 2-2.8 3.4 1.6.2 3.4.3 4.4-.1Z" fill="#ffc83d" stroke="#d99a00" stroke-width=".6"/>
+        <rect x="4.5" y="11" width="15" height="10" rx="1.4" fill="#e63946"/>
+        <rect x="4.5" y="11" width="15" height="2.2" fill="#000" opacity=".18"/>
+        <rect x="3" y="7" width="18" height="4.6" rx="1.3" fill="#ff4d5a"/>
+        <rect x="10.6" y="7" width="2.8" height="14" fill="#ffc83d"/>
+        <circle cx="12" cy="6.6" r="1.5" fill="#ffd966" stroke="#d99a00" stroke-width=".6"/>
+        <rect x="4" y="7.6" width="16" height="1" rx=".5" fill="#fff" opacity=".35"/>
+      </svg>
     </span>Parley</a>
-    <a href="#/live" data-nav="live"><span class="ti">
-      <svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM5.6 5.6l1.4 1.4a7 7 0 0 0 0 10L5.6 18.4a9 9 0 0 1 0-12.8Zm12.8 0a9 9 0 0 1 0 12.8L17 17a7 7 0 0 0 0-10Z"/></svg>
+    <a href="#/live" data-nav="live"><span class="ti hop" style="--d:.25s">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M5.6 5.6l1.4 1.4a7 7 0 0 0 0 10L5.6 18.4a9 9 0 0 1 0-12.8Zm12.8 0a9 9 0 0 1 0 12.8L17 17a7 7 0 0 0 0-10Z" fill="#ff6b6b" opacity=".8"/>
+        <circle class="live-dot" cx="12" cy="12" r="3.4" fill="#ff2d3d"/>
+      </svg>
     </span>En vivo</a>
     <a href="#/analysis" data-nav="analysis"><span class="ti">
-      <svg viewBox="0 0 24 24"><path fill="currentColor" d="M4 19h16v2H4zm1-3h3V9H5zm5 0h3V4h-3zm5 0h3v-5h-3z"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="4" y="19" width="16" height="2" rx="1" fill="#8b95a7"/>
+        <rect x="5" y="9" width="3.4" height="8" rx="1" fill="#ffc83d"/>
+        <rect x="10.3" y="4" width="3.4" height="13" rx="1" fill="#34d27b"/>
+        <rect x="15.6" y="11.5" width="3.4" height="5.5" rx="1" fill="#ff4d5a"/>
+      </svg>
     </span>Análisis</a>
-    <a href="#/history" data-nav="history"><span class="ti">
-      <svg viewBox="0 0 24 24"><path fill="currentColor" d="M13 3a9 9 0 0 0-9 9H1l4 4 4-4H6a7 7 0 1 1 2.1 5l-1.4 1.4A9 9 0 1 0 13 3Zm-1 5v5l4.3 2.5.7-1.2-3.5-2.1V8Z"/></svg>
+    <a href="#/history" data-nav="history"><span class="ti hop" style="--d:.5s">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="13" cy="12" r="7.4" fill="#1e3a5f"/>
+        <path d="M13 3a9 9 0 0 0-9 9H1l4 4 4-4H6a7 7 0 1 1 2.1 5l-1.4 1.4A9 9 0 1 0 13 3Z" fill="#38bdf8"/>
+        <path d="M12 8v5l4.3 2.5.7-1.2-3.5-2.1V8Z" fill="#ffb020"/>
+      </svg>
     </span>Historial</a>
-    <a href="#/stats" data-nav="stats"><span class="ti">
-      <svg viewBox="0 0 24 24"><path fill="currentColor" d="M11 2v20A10 10 0 0 1 11 2Zm2 0v9h9a10 10 0 0 0-9-9Zm0 11v9a10 10 0 0 0 9-9Z"/></svg>
+    <a href="#/stats" data-nav="stats"><span class="ti hop" style="--d:.75s">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M11 2v20A10 10 0 0 1 11 2Z" fill="#a78bfa"/>
+        <path d="M13 2v9h9a10 10 0 0 0-9-9Z" fill="#22d3ee"/>
+        <path d="M13 13v9a10 10 0 0 0 9-9Z" fill="#f472b6"/>
+      </svg>
     </span>Estadísticas</a>
   </nav>
 
