@@ -187,7 +187,7 @@ import { L } from "./i18n.js";
 import { RING_DEFS, RING_BACK, RING_FRONT, RING_ORBS, GIFT_HALO, runRingObjects, mountRing, RING2 } from "./ring.js";
 import { startCore } from "./core.js";
 import { futureTitle, runTitleFx } from "./title.js";
-import { mountAssistant } from "./assistant.js";
+import { mountNova } from "./nova.js";
 // Núcleo 3D con nodos de partidos de Kalshi (aprobado: es la pantalla principal). "demo" = igual con la etiqueta DEMO.
 let arenaMode = "v2";
 export function setArenaMode(m) { arenaMode = m === "demo" ? "demo" : m === "v1" ? "v1" : "v2"; }
@@ -266,7 +266,7 @@ export function startArena(root) {
   const v2 = arenaEl?.classList.contains("core2");
   const isDemo = v2;   // aprobado: el centro de control, los rayos múltiples y la onda van en la pantalla principal
   if (arenaEl && v2) startCore(arenaEl, svg, reduceMotion, { demo: isDemo });
-  if (arenaEl) mountAssistant(arenaEl);   // asistente deportiva Nova (aprobada e integrada)
+  if (arenaEl) mountNova(arenaEl);   // NOVA: búsqueda y análisis deportivo
   else if (arenaEl) mountRing(arenaEl, reduceMotion);
   // Objetos deportivos que el anillo atrae (en la v2 los sustituyen los nodos de partidos)
   if (!v2) runRingObjects(ctl, svg, tween, reduceMotion).catch((e) => { if (e !== ABORT) console.warn("ring:", e); });

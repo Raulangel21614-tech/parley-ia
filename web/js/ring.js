@@ -410,18 +410,20 @@ export function mountRing(arena, reduceMotion, G = RING, extra = null) {
   let back, front;
   try { back = makeLayer(cb, 1, G); front = makeLayer(cf, -1, G); } catch (e) { console.warn("anillo WebGL:", e); }
   if (!back || !front) { back?.destroy(); front?.destroy(); arena.classList.add("no-gl"); return null; }
-  // calidad: nivel 0 nítido; si los fotogramas van lentos se baja resolución y nº de filamentos
-  const DPR = window.devicePixelRatio || 1;
-  // Máxima calidad primero (resolución nativa de la pantalla, hasta 3×); si el equipo no llega a ~40 fps baja de nivel solo
-  const LEVELS = [{ dpr: Math.min(DPR, 3), frac: 1 }, { dpr: Math.min(DPR, 2.25), frac: 0.85 }, { dpr: Math.min(DPR, 1.75), frac: 0.7 },
-                  { dpr: 1.25, frac: 0.55 }, { dpr: 1, frac: 0.42 }];
-  let level = 0, W = 0, H = 0;
+  // Calidad: nivel 0 = por encima de la resolución nativa (supermuestreo 1,25×, hasta 3×: líneas finas más limpias);
+  // nivel 1 = nativa. Solo si el equipo no llega a ~40 fps sostenidos durante el arranque se baja de nivel, y después se fija.
+  const levelsFor = (DPR) => [{ dpr: Math.min(DPR * 1.25, 3), frac: 1 }, { dpr: Math.min(DPR, 3), frac: 1 }, { dpr: Math.min(DPR, 2.25), frac: 0.85 },
+                              { dpr: Math.min(DPR, 1.75), frac: 0.7 }, { dpr: 1.25, frac: 0.55 }, { dpr: 1, frac: 0.42 }];
+  let LEVELS = levelsFor(window.devicePixelRatio || 1);
+  let level = 0, W = 0, H = 0, lost = false;
   const ctl = { stopped: false, raf: 0 };
   const U = { map: [0, 0, 0, 0], ph: 0, boost: 0, hitU: 0, hitS: 0, dpr: 1, frac: 1, px: 1, dens: 1, dyn: null };
   const resize = () => {
-    const r = arena.getBoundingClientRect();
-    W = r.width; H = r.height;
+    // Tamaño de maquetación (sin transformaciones CSS): si se midiera durante una animación de escala,
+    // el lienzo quedaría con menos píxeles de los debidos y se vería borroso hasta el siguiente cambio de tamaño.
+    W = arena.clientWidth; H = arena.clientHeight;
     if (!W || !H) return;
+    LEVELS = levelsFor(window.devicePixelRatio || 1);   // p. ej. al pasar la ventana a otra pantalla
     const q = LEVELS[level];
     U.dpr = q.dpr; U.frac = q.frac;
     // Referencia aprobada: 680 filamentos a 2× → con más líneas (y más finas en pantallas 3×) cada una brilla en proporción
@@ -439,13 +441,24 @@ export function mountRing(arena, reduceMotion, G = RING, extra = null) {
   };
   const ro = new ResizeObserver(() => { resize(); if (reduceMotion() && !ctl.stopped) draw(); });
   ro.observe(arena);
-  let last = 0, acc = 0, frames = 0, prevBoost = 0, locked = false, judged = 0;
+  // Si el sistema retira el contexto gráfico (memoria, segundo plano), se recupera solo en lugar de quedarse congelado o pobre
+  const onLost = (e) => { e.preventDefault(); lost = true; };
+  const onRestored = () => {
+    try { back = makeLayer(cb, 1, G); front = makeLayer(cf, -1, G); } catch (e) { console.warn("anillo WebGL:", e); }
+    lost = !(back && front);
+    if (!lost) { resize(); draw(); }
+  };
+  for (const c of [cb, cf]) { c.addEventListener("webglcontextlost", onLost); c.addEventListener("webglcontextrestored", onRestored); }
+  // Al volver a la app: se comprueba que el lienzo sigue a la resolución correcta
+  const onVis = () => { if (!document.hidden && !ctl.stopped) resize(); };
+  document.addEventListener("visibilitychange", onVis);
+  let last = 0, acc = 0, frames = 0, prevBoost = 0, locked = false, judged = 0, slowRuns = 0;
   const born = performance.now();
   const tick = (now) => {
     if (ctl.stopped) return;
     if (!arena.isConnected) { ctl.stop(); return; }
     ctl.raf = requestAnimationFrame(tick);
-    if (document.hidden) { last = 0; return; }
+    if (document.hidden || lost) { last = 0; return; }
     const dt = last ? now - last : 16;
     if (dt < 15) return;                 // máx. ~60 fps (en pantallas de 120 Hz ahorra batería)
     last = now;
@@ -459,18 +472,22 @@ export function mountRing(arena, reduceMotion, G = RING, extra = null) {
     draw();
     // Calidad estable (demo): el nivel solo se decide en los primeros segundos, con la escena en reposo;
     // después queda fijo, para que la nitidez no cambie a mitad de la animación (ni al abrir el regalo).
-    const judging = !extra?.lockQuality || (!locked && U.boost < 0.01);
+    // Se ignora el primer segundo y medio (la página aún está cargando) y solo se baja con dos tandas lentas seguidas.
+    const judging = (!extra?.lockQuality || (!locked && U.boost < 0.01)) && now - born > 1500;
     if (dt < 100 && judging) { acc += dt; frames++; }
     if (frames >= 90) {
-      if (acc / frames > 24 && level < LEVELS.length - 1) { level++; resize(); }
-      else if (extra?.lockQuality && ++judged >= 2) locked = true;   // dos tandas seguidas a buen ritmo: se fija
+      const slow = acc / frames > 24;
+      if (slow && ++slowRuns >= 2 && level < LEVELS.length - 1) { level++; slowRuns = 0; resize(); }
+      else if (!slow) { slowRuns = 0; if (extra?.lockQuality && ++judged >= 2) locked = true; }   // dos tandas seguidas a buen ritmo: se fija
       acc = 0; frames = 0;
     }
-    if (extra?.lockQuality && !locked && now - born > 9000) locked = true;
+    if (extra?.lockQuality && !locked && now - born > 12000) locked = true;
   };
   ctl.stop = () => {
     if (ctl.stopped) return;
     ctl.stopped = true; cancelAnimationFrame(ctl.raf); ro.disconnect();
+    document.removeEventListener("visibilitychange", onVis);
+    for (const c of [cb, cf]) { c.removeEventListener("webglcontextlost", onLost); c.removeEventListener("webglcontextrestored", onRestored); }
     back.destroy(); front.destroy();
     extra?.stop?.();
     if (live === ctl) live = null;
