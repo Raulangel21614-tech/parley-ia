@@ -702,3 +702,13 @@ html, body { touch-action: pan-x pan-y; overscroll-behavior: none; -webkit-text-
 .arena .orb-link { stroke-width: .8; stroke-dasharray: 2 2; }
 .arena .orb-trail { fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .arena .orb-flash { fill: #efeaff; }
+
+/* ---------- Núcleo 3D v2 (demostración #/demo): nodos de partidos de Kalshi ---------- */
+.arena > .arena-nodes { pointer-events: none; }
+.arena .mstem { stroke-width: .7; stroke-opacity: .55; stroke-dasharray: 1.5 1.5; }
+.arena .mcard text { font-family: inherit; }
+.arena .mlive { animation: mlive 1.4s ease-in-out infinite; }
+@keyframes mlive { 50% { opacity: .45; } }
+.core-tag { position: absolute; left: 50%; bottom: calc(172px + var(--safe-bottom)); transform: translateX(-50%); font-size: 10px; font-weight: 800; letter-spacing: .12em; color: #cfd3ff; background: rgba(20, 24, 70, .75); border: 1px solid rgba(140, 150, 255, .35); padding: 3px 10px; border-radius: 99px; white-space: nowrap; pointer-events: none; }
+.core-status { position: absolute; left: 12px; right: 12px; bottom: calc(132px + var(--safe-bottom)); text-align: center; font-size: 11px; color: #d7dcff; text-shadow: 0 1px 4px #000; pointer-events: none; }
+.core-status b { color: #fff; }

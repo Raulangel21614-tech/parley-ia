@@ -124,6 +124,24 @@ async function restAll(path, page = 1000, max = 20000) {
   return out;
 }
 
+/**
+ * Partidos con mercado ABIERTO en Kalshi ahora mismo (para los nodos del núcleo 3D).
+ * Kalshi solo se consulta desde el backend (API oficial, GitHub Actions): aquí se leen sus mercados ya
+ * guardados. Solo cuentan los vistos en la última hora (los que Kalshi cerró dejan de actualizarse) y
+ * enlazados a un partido real de ESPN/MLB (sport_events) con sus equipos y escudos.
+ */
+export async function getKalshiMatchedEvents() {
+  const since = new Date(Date.now() - 60 * 60e3).toISOString(), now = new Date().toISOString();
+  const rows = await restAll(`kalshi_markets?select=matched_event_id&matched_event_id=not.is.null&status=in.(active,open)&updated_at=gte.${since}&close_time=gt.${now}&order=ticker`, 1000, 8000);
+  const ids = [...new Set(rows.map((r) => r.matched_event_id))].filter((id) => /^[a-z]+:[a-z0-9]+:[A-Za-z0-9_-]+$/.test(id)).slice(0, 150);
+  if (!ids.length) return { events: [], teams: {}, checkedAt: now };
+  const list = (xs) => encodeURIComponent(xs.map((x) => `"${x}"`).join(","));
+  const events = (await rest(`sport_events?select=id,league,sport,start_time,status,status_detail,home_team_id,away_team_id,home_score,away_score,updated_at&id=in.(${list(ids)})`)) || [];
+  const tids = [...new Set(events.flatMap((e) => [e.home_team_id, e.away_team_id]).filter(Boolean))];
+  const teams = tids.length ? (await rest(`teams?select=id,abbr,display_name,name,logo_url&id=in.(${list(tids)})`)) || [] : [];
+  return { events, teams: Object.fromEntries(teams.map((t) => [t.id, t])), checkedAt: now };
+}
+
 /** Predicciones liquidadas (con resultado). */
 export async function getSettled({ kinds = ["parlay_leg"], limit = 1000 } = {}) {
   if (fixtureMode) return fixtures.settled.filter((p) => kinds.includes(p.kind));

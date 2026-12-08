@@ -19,13 +19,16 @@ import { sportOf, SPORT_ICON } from "./util.js";
 
 // Geometría (unidades del SVG de la escena: viewBox 0 56 340 552)
 export const RING = { cx: 170, cy: 306, S: 108, R: 1, r: 0.46, tilt: 27 * Math.PI / 180, F: 7 };
-const COS = Math.cos(RING.tilt), SIN = Math.sin(RING.tilt);
+// Núcleo v2 (demostración): tubo algo más fino y vista más inclinada para que el círculo interior se vea
+// completo alrededor del regalo (más pequeño); electricidad en filamentos y aro interior iluminado.
+export const RING2 = { cx: 170, cy: 318, S: 98, R: 1, r: 0.4, tilt: 33 * Math.PI / 180, F: 7, v2: true };
 const VB = { x: 0, y: 56, w: 340, h: 552 };
 
 /** Proyecta un punto 3D del anillo a coordenadas del SVG (igual que el shader). d<0: delante del regalo. */
-export function project(x, y, z) {
-  const yu = y * COS + z * SIN, d = z * COS - y * SIN, k = RING.F / (RING.F + d);
-  return { x: RING.cx + x * k * RING.S, y: RING.cy - yu * k * RING.S, d, k };
+export function project(x, y, z, G = RING) {
+  const c = Math.cos(G.tilt), sn = Math.sin(G.tilt);
+  const yu = y * c + z * sn, d = z * c - y * sn, k = G.F / (G.F + d);
+  return { x: G.cx + x * k * G.S, y: G.cy - yu * k * G.S, d, k };
 }
 
 // ---------- shaders
@@ -52,6 +55,7 @@ attribute vec4 a_f;   // u0, v0, largo, semilla
 attribute float a_s;  // 0..1 a lo largo del filamento
 ${HEAD}
 uniform vec2 u_tor;   // R, r
+uniform float u_inner;
 varying float v_s, v_seed, v_a, v_d, v_hb;
 varying vec3 v_col;
 void main() {
@@ -72,6 +76,8 @@ void main() {
   float ends = pow(sin(3.14159 * a_s), 0.6);
   float base = 0.26 + fract(seed * 3.31) * 0.40;
   v_a = base * ends * (0.38 + 0.62 * smoothstep(-0.35, 0.7, facing)) * (1.0 + 0.8 * u_boost);
+  // v2: la pared interior del tubo más tenue, para que el agujero y su círculo interior se lean bien
+  v_a *= mix(1.0, 0.3, u_inner * smoothstep(-0.45, -0.85, cv));
   float hue = fract(seed * 5.77);
   vec3 blue = vec3(0.26, 0.36, 1.0), violet = vec3(0.58, 0.42, 1.0), cyan = vec3(0.45, 0.86, 1.0);
   v_col = hue < 0.12 ? cyan : mix(blue, violet, hue);
@@ -86,15 +92,23 @@ precision highp float;
 #else
 precision mediump float;
 #endif
-uniform float u_side, u_gain, u_ph, u_out;
+uniform float u_side, u_gain, u_ph, u_out, u_elec;
 varying float v_s, v_seed, v_a, v_d, v_hb;
 varying vec3 v_col;
 void main() {
   if (u_side * v_d < 0.0) discard;
   float sp = fract(v_s - u_ph * (0.30 + fract(v_seed * 31.0) * 0.45) - v_seed * 7.0);
   float spark = exp(-sp * 26.0) * step(0.5, fract(v_seed * 91.7));
-  vec3 c = v_col * v_a + vec3(0.9, 0.93, 1.0) * spark * 0.95 + vec3(0.75, 0.8, 1.0) * v_hb;
-  float a = clamp(v_a + spark * 0.6 + v_hb, 0.0, 1.0);
+  // electricidad: algunos filamentos chisporrotean (parpadeo rápido y un tramo blanco-cian que corre)
+  float el = 0.0;
+  if (u_elec > 0.5 && fract(v_seed * 53.3) > 0.9) {
+    float tick = floor(u_ph * 12.0 + v_seed * 40.0);
+    float on = step(0.55, fract(sin(tick * 12.9898 + v_seed * 78.233) * 43758.5453));
+    float run = exp(-abs(fract(v_s * 1.5 - u_ph * 2.2 + v_seed) - 0.5) * 9.0);
+    el = on * (0.35 + 0.9 * run);
+  }
+  vec3 c = v_col * v_a + vec3(0.9, 0.93, 1.0) * spark * 0.95 + vec3(0.75, 0.8, 1.0) * v_hb + vec3(0.55, 0.9, 1.0) * el;
+  float a = clamp(v_a + spark * 0.6 + v_hb + el * 0.6, 0.0, 1.0);
   gl_FragColor = vec4(c * u_gain, a * u_gain * u_out);
 }`;
 
@@ -158,6 +172,7 @@ void main() {
   float scan = exp(-pow(angDist(u, scanAng) * 2.2, 2.0));
   float seg = a_o.w < 0.5 ? step(0.38, fract(u * 36.0 / 6.2831853)) : 1.0;
   v_a = (0.22 + 0.85 * scan) * seg * (1.0 + u_boost);
+  if (a_o.w > 1.5) v_a = (1.25 + 0.6 * scan + 0.2 * sin(u_ph * 3.0)) * (1.0 + u_boost);   // círculo interior
 }`;
 const ORB_FS = `
 precision mediump float;
@@ -182,16 +197,18 @@ void main() {
 }`;
 const POOL_FS = `
 precision mediump float;
-uniform float u_boost;
+uniform float u_boost, u_inner;
 varying vec2 v_q;
 void main() {
   float e = length(v_q);
+  float h2 = length((v_q - vec2(0.0, 0.05)) / vec2(0.34, 0.29));
   float hole = length(v_q * vec2(1.0, 0.96) - vec2(0.0, -0.08)) ;
   float a = 0.9 * (1.0 - smoothstep(0.72, 1.0, e));
   vec3 c = mix(vec3(0.012, 0.016, 0.07), vec3(0.04, 0.05, 0.2), smoothstep(0.15, 0.75, e));
   float halo = exp(-pow((e - 0.66) / 0.16, 2.0)) * (0.22 + 0.25 * u_boost);
   c += vec3(0.35, 0.3, 1.0) * halo;
   c *= mix(0.55, 1.0, smoothstep(0.18, 0.36, hole));
+  c *= mix(1.0, mix(0.15, 1.0, smoothstep(0.7, 1.0, h2)), u_inner);
   gl_FragColor = vec4(c * a, a);
 }`;
 
@@ -200,7 +217,7 @@ let seed = 23;
 const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
 const N_FIL = 560, SEG = 34, N_CORONA = 76, N_PART = 120;
 
-function buildGeometry() {
+function buildGeometry(G) {
   seed = 23;
   const fil = new Float32Array(N_FIL * SEG * 2 * 5);
   let o = 0;
@@ -220,13 +237,14 @@ function buildGeometry() {
   const pts = new Float32Array((N_CORONA + N_PART) * 5);
   o = 0;
   for (let i = 0; i < N_CORONA; i++) {
-    pts[o++] = (i / N_CORONA) * Math.PI * 2 + rnd() * 0.03; pts[o++] = RING.R + RING.r + 0.12 + rnd() * 0.05;
+    pts[o++] = (i / N_CORONA) * Math.PI * 2 + rnd() * 0.03; pts[o++] = G.R + G.r + 0.12 + rnd() * 0.05;
     pts[o++] = 0; pts[o++] = rnd(); pts[o++] = 0;
   }
   for (let i = 0; i < N_PART; i++) {
     pts[o++] = rnd() * Math.PI * 2; pts[o++] = rnd() * Math.PI * 2; pts[o++] = 0.25 + rnd() * 0.5; pts[o++] = rnd(); pts[o++] = 1;
   }
-  const ORB_N = 160, loops = [[RING.R + RING.r + 0.26, 0, 0], [RING.R, RING.r + 0.05, 1]];
+  const ORB_N = 160, loops = [[G.R + G.r + 0.26, 0, 0], [G.R, G.r + 0.05, 1]];
+  if (G.v2) loops.push([G.R - G.r + 0.015, 0, 2], [G.R - G.r + 0.04, 0.02, 2]);
   const orb = new Float32Array(loops.length * ORB_N * 2 * 4);
   o = 0;
   for (const [rad, y, idx] of loops) {
@@ -236,7 +254,45 @@ function buildGeometry() {
   }
   return { fil, pts, orb };
 }
-let GEO = null;
+const GEOS = new Map();
+const geoFor = (G) => { if (!GEOS.has(G)) GEOS.set(G, buildGeometry(G)); return GEOS.get(G); };
+
+// Capa dinámica (ya proyectada en JS): hilos eléctricos hacia los nodos, rayos, esferas de los nodos.
+// 8 floats por vértice: x, y (SVG), profundidad, r, g, b, a (premultiplicable), tamaño del punto (SVG).
+const DYN_VS = `
+attribute vec3 a_p;
+attribute vec4 a_c;
+attribute float a_z;
+uniform vec4 u_map;
+uniform float u_px;
+varying vec4 v_c;
+varying float v_d;
+void main() {
+  gl_Position = vec4(a_p.x * u_map.x + u_map.y, a_p.y * u_map.z + u_map.w, 0.0, 1.0);
+  v_c = a_c; v_d = a_p.z;
+  gl_PointSize = a_z * u_px;
+}`;
+const DYN_FS_L = `
+precision mediump float;
+uniform float u_side, u_out;
+varying vec4 v_c;
+varying float v_d;
+void main() {
+  if (u_side * v_d < 0.0) discard;
+  gl_FragColor = vec4(v_c.rgb * v_c.a, v_c.a * u_out);
+}`;
+const DYN_FS_P = `
+precision mediump float;
+uniform float u_side, u_out;
+varying vec4 v_c;
+varying float v_d;
+void main() {
+  if (u_side * v_d < 0.0) discard;
+  float r = length(gl_PointCoord - 0.5);
+  float a = v_c.a * smoothstep(0.5, 0.0, r);
+  a = a * a * (1.6 - 0.6 * a);
+  gl_FragColor = vec4(v_c.rgb * a, a * u_out);
+}`;
 
 function compile(gl, vs, fs) {
   const p = gl.createProgram();
@@ -258,18 +314,21 @@ function compile(gl, vs, fs) {
 }
 
 /** Un lienzo (mitad de atrás, side=+1, o de delante, side=-1). */
-function makeLayer(canvas, side) {
+function makeLayer(canvas, side, G) {
   const gl = canvas.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: true, depth: false, stencil: false, powerPreference: "low-power" });
   if (!gl) return null;
-  GEO = GEO || buildGeometry();
+  const GEO = geoFor(G);
+  const COS = Math.cos(G.tilt), SIN = Math.sin(G.tilt);
   const progs = {
+    dynL: G.v2 ? compile(gl, DYN_VS, DYN_FS_L) : null,
+    dynP: G.v2 ? compile(gl, DYN_VS, DYN_FS_P) : null,
     fil: compile(gl, FIL_VS, FIL_FS),
     pt: compile(gl, PT_VS, PT_FS),
     orb: compile(gl, ORB_VS, ORB_FS),
     pool: side > 0 ? compile(gl, POOL_VS, POOL_FS) : null,
   };
   const buf = (data) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); return b; };
-  const bufs = { fil: buf(GEO.fil), pt: buf(GEO.pts), orb: buf(GEO.orb), quad: buf(new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1])) };
+  const bufs = { fil: buf(GEO.fil), pt: buf(GEO.pts), orb: buf(GEO.orb), quad: buf(new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1])), dyn: gl.createBuffer() };
   let enabled = [];
   const attr = (b, loc, size, stride, off) => {
     gl.bindBuffer(gl.ARRAY_BUFFER, b);
@@ -282,12 +341,15 @@ function makeLayer(canvas, side) {
     const l = pr.loc;
     gl.useProgram(pr.p);
     if (l.u_map) gl.uniform4fv(l.u_map, U.map);
-    if (l.u_geo) gl.uniform4f(l.u_geo, RING.cx, RING.cy, RING.S, RING.F);
+    if (l.u_geo) gl.uniform4f(l.u_geo, G.cx, G.cy, G.S, G.F);
     if (l.u_cam) gl.uniform2f(l.u_cam, COS, SIN);
     if (l.u_ph) gl.uniform1f(l.u_ph, U.ph);
     if (l.u_boost) gl.uniform1f(l.u_boost, U.boost);
     if (l.u_hit) gl.uniform2f(l.u_hit, U.hitU, U.hitS);
-    if (l.u_tor) gl.uniform2f(l.u_tor, RING.R, RING.r);
+    if (l.u_tor) gl.uniform2f(l.u_tor, G.R, G.r);
+    if (l.u_elec) gl.uniform1f(l.u_elec, G.v2 ? 1 : 0);
+    if (l.u_inner) gl.uniform1f(l.u_inner, G.v2 ? 1 : 0);
+    if (l.u_px) gl.uniform1f(l.u_px, U.px);
     if (l.u_side) gl.uniform1f(l.u_side, side);
     if (l.u_gain) gl.uniform1f(l.u_gain, side > 0 ? 0.95 : 0.6);
     if (l.u_out) gl.uniform1f(l.u_out, side > 0 ? 0.35 : 0.12);   // casi aditivo: la luz se suma
@@ -303,7 +365,7 @@ function makeLayer(canvas, side) {
       if (progs.pool) {
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
         const pr = progs.pool; common(pr, U);
-        gl.uniform4f(pr.loc.u_box, RING.cx, RING.cy - 0.05 * RING.S, 1.78 * RING.S, 1.02 * RING.S);
+        gl.uniform4f(pr.loc.u_box, G.cx, G.cy - 0.05 * G.S, (G.v2 ? 1.72 : 1.78) * G.S, (G.v2 ? 1.08 : 1.02) * G.S);
         attr(bufs.quad, pr.loc.a_q, 2, 2, 0);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); reset();
       }
@@ -317,6 +379,17 @@ function makeLayer(canvas, side) {
       pr = progs.pt; common(pr, U);
       attr(bufs.pt, pr.loc.a_p, 4, 5, 0); attr(bufs.pt, pr.loc.a_k, 1, 5, 4);
       gl.drawArrays(gl.POINTS, 0, N_CORONA + Math.round(N_PART * U.frac)); reset();
+      if (U.dyn && progs.dynL) {
+        const D = U.dyn;
+        gl.bindBuffer(gl.ARRAY_BUFFER, bufs.dyn);
+        gl.bufferData(gl.ARRAY_BUFFER, D.data, gl.DYNAMIC_DRAW);
+        for (const [pr, mode, first, count] of [[progs.dynL, gl.LINES, 0, D.nLines], [progs.dynP, gl.POINTS, D.nLines, D.nPoints]]) {
+          if (!count) continue;
+          common(pr, U);
+          attr(bufs.dyn, pr.loc.a_p, 3, 8, 0); attr(bufs.dyn, pr.loc.a_c, 4, 8, 3); attr(bufs.dyn, pr.loc.a_z, 1, 8, 7);
+          gl.drawArrays(mode, first, count); reset();
+        }
+      }
     },
     destroy() { try { gl.getExtension("WEBGL_lose_context")?.loseContext(); } catch {} },
   };
@@ -327,18 +400,18 @@ let live = null;
  * Arranca el anillo en una escena (.arena con canvas.ring-gl.back y .front). Devuelve el control.
  * reduceMotion(): si es true se dibuja un fotograma fijo (sin bucle).
  */
-export function mountRing(arena, reduceMotion) {
+export function mountRing(arena, reduceMotion, G = RING, extra = null) {
   if (live) live.stop();
   const cb = arena.querySelector("canvas.ring-gl.back"), cf = arena.querySelector("canvas.ring-gl.front");
   if (!cb || !cf) return null;
   let back, front;
-  try { back = makeLayer(cb, 1); front = makeLayer(cf, -1); } catch (e) { console.warn("anillo WebGL:", e); }
+  try { back = makeLayer(cb, 1, G); front = makeLayer(cf, -1, G); } catch (e) { console.warn("anillo WebGL:", e); }
   if (!back || !front) { back?.destroy(); front?.destroy(); arena.classList.add("no-gl"); return null; }
   // calidad: nivel 0 nítido; si los fotogramas van lentos se baja resolución y nº de filamentos
   const LEVELS = [{ dpr: Math.min(window.devicePixelRatio || 1, 1.75), frac: 1 }, { dpr: 1.25, frac: 0.72 }, { dpr: 1, frac: 0.5 }];
   let level = 0, W = 0, H = 0;
   const ctl = { stopped: false, raf: 0 };
-  const U = { map: [0, 0, 0, 0], ph: 0, boost: 0, hitU: 0, hitS: 0, dpr: 1, frac: 1 };
+  const U = { map: [0, 0, 0, 0], ph: 0, boost: 0, hitU: 0, hitS: 0, dpr: 1, frac: 1, px: 1, dyn: null };
   const resize = () => {
     const r = arena.getBoundingClientRect();
     W = r.width; H = r.height;
@@ -349,9 +422,13 @@ export function mountRing(arena, reduceMotion) {
     // igual que preserveAspectRatio="xMidYMid meet" del SVG
     const s = Math.min(W / VB.w, H / VB.h), ox = (W - VB.w * s) / 2, oy = (H - VB.h * s) / 2;
     U.map = [(2 * s) / W, (2 * (ox - VB.x * s)) / W - 1, (-2 * s) / H, 1 - (2 * (oy - VB.y * s)) / H];
+    U.px = s * q.dpr;   // píxeles del lienzo por unidad del SVG
   };
   resize();
-  const draw = () => { back.render(U); front.render(U); };
+  const draw = () => {
+    if (extra?.frame) U.dyn = extra.frame(U.ph, U, U.frac);
+    back.render(U); front.render(U);
+  };
   const ro = new ResizeObserver(() => { resize(); if (reduceMotion() && !ctl.stopped) draw(); });
   ro.observe(arena);
   let last = 0, acc = 0, frames = 0, prevBoost = 0;
@@ -381,10 +458,13 @@ export function mountRing(arena, reduceMotion) {
     if (ctl.stopped) return;
     ctl.stopped = true; cancelAnimationFrame(ctl.raf); ro.disconnect();
     back.destroy(); front.destroy();
+    extra?.stop?.();
     if (live === ctl) live = null;
   };
   /** Captura de un objeto en el ángulo u (mundo): los filamentos de esa zona se iluminan. */
   ctl.hit = (u) => { U.hitU = u; U.hitS = 1; if (reduceMotion()) draw(); };
+  /** Volver a dibujar (con movimiento reducido no hay bucle: p. ej. al llegar datos nuevos). */
+  ctl.redraw = () => { if (!ctl.stopped) draw(); };
   live = ctl;
   arena.__ring = ctl;
   if (reduceMotion()) {

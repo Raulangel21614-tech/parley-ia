@@ -1,6 +1,7 @@
 import { enableFixtureMode, isConfigured, isFixtureMode, getSourcesStatus } from "./api.js";
 import { esc, ago } from "./util.js";
 import { renderParlay } from "./views/parlay.js";
+import { setArenaMode } from "./waiting.js";
 import { renderDetail } from "./views/detail.js";
 import { renderLive } from "./views/live.js";
 import { renderAnalysis } from "./views/analysis.js";
@@ -27,6 +28,7 @@ const ROUTES = {
   stats: renderStats,
   settings: renderSettings,
   pred: renderDetail,
+  demo: renderParlay,   // demostración del núcleo 3D (misma pantalla del parlay con el anillo v2)
 };
 
 let renderToken = 0;
@@ -34,6 +36,7 @@ let lastRoute = "#/parlay";
 async function route(silent = false) {
   const [, name = "parlay", arg] = (location.hash || "#/parlay").split("/");
   const fn = ROUTES[name] || renderParlay;
+  setArenaMode(name === "demo" ? "v2" : "v1");
   // Configuración protegida con su propio PIN (engranaje). Si se cancela, se vuelve a donde estaba.
   if (name === "settings" && !settingsUnlocked()) {
     const token = ++renderToken;
