@@ -2,6 +2,7 @@ import { enableFixtureMode, isConfigured, isFixtureMode, getSourcesStatus } from
 import { esc, ago } from "./util.js";
 import { renderParlay } from "./views/parlay.js";
 import { setArenaMode } from "./waiting.js";
+import { mountAssistant } from "./assistant.js";
 import { renderDetail } from "./views/detail.js";
 import { renderLive } from "./views/live.js";
 import { renderAnalysis } from "./views/analysis.js";
@@ -37,6 +38,9 @@ async function route(silent = false) {
   const [, name = "parlay", arg] = (location.hash || "#/parlay").split("/");
   const fn = ROUTES[name] || renderParlay;
   setArenaMode(name === "demo" ? "demo" : "v2");
+  // Nova siempre a mano en la pantalla principal: dentro del anillo o, si ya hay parlay, flotando sobre la barra (CSS)
+  document.body.dataset.route = name;
+  mountAssistant(document.body, true);
   // Configuración protegida con su propio PIN (engranaje). Si se cancela, se vuelve a donde estaba.
   if (name === "settings" && !settingsUnlocked()) {
     const token = ++renderToken;

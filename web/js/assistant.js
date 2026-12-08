@@ -96,7 +96,7 @@ function ensurePanel() {
   panel.setAttribute("role", "dialog");
   panel.setAttribute("aria-label", `Asistente deportiva ${NAME}`);
   panel.innerHTML = `<div class="a-sheet">
-      <div class="a-head">${npcFace("idle a-mini")}<div class="a-name"><b>${NAME}</b><span>Analista deportiva IA · demo</span></div>
+      <div class="a-head">${npcFace("idle a-mini")}<div class="a-name"><b>${NAME}</b><span>Analista deportiva IA</span></div>
         <button type="button" class="a-x" aria-label="Cerrar">✕</button></div>
       <div class="a-board" hidden></div>
       <div class="a-log" aria-live="polite"></div>
@@ -269,11 +269,11 @@ function startMic() {
 
 // ---------------------------------------------------------------- montaje en la escena
 /** Coloca el rostro en la escena (zona del anillo). Tocarlo abre la asistente y da la bienvenida. */
-export function mountAssistant(arena) {
-  if (!arena || arena.querySelector(".npc-btn")) return;
+export function mountAssistant(arena, floating = false) {
+  if (!arena || arena.querySelector(floating ? ".npc-float" : ".npc-btn:not(.npc-float)")) return;
   const b = document.createElement("button");
   b.type = "button";
-  b.className = "npc-btn";
+  b.className = floating ? "npc-btn npc-float" : "npc-btn";
   b.setAttribute("aria-label", `Hablar con ${NAME}, la asistente deportiva`);
   b.innerHTML = `${npcFace("idle")}<span class="npc-tag">${NAME}</span>`;
   b.addEventListener("click", (e) => { e.stopPropagation(); open(); });

@@ -859,3 +859,10 @@ body:has(.arena.core2) { background: #01020a; }
 .board .bs span { font-size: 10px; color: #8fa6e8; text-transform: uppercase; letter-spacing: .05em; } .board .bs b { font-size: 16px; color: var(--c); }
 .board .bdiff { font-size: 12px; color: #cfd8ff; margin-top: 6px; } .board .b-src { font-size: 10.5px; color: #6f80bb; margin-top: 6px; }
 @media (prefers-reduced-motion: reduce) { .npc-face *, .board .cbar, .board { animation: none !important; } }
+
+/* Nova flotante (pantalla del parlay cuando ya no se ve el anillo) */
+.npc-btn.npc-float { display: none; position: fixed; right: 12px; bottom: calc(86px + var(--safe-bottom)); z-index: 40; width: 60px; padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.npc-btn.npc-float .npc-face { width: 60px; height: 60px; border-radius: 50%; background: radial-gradient(circle at 50% 40%, rgba(40,80,160,.55), rgba(6,12,30,.9)); box-shadow: 0 0 0 1px rgba(120,210,255,.35), 0 0 16px rgba(80,180,255,.45); }
+.npc-btn.npc-float .npc-tag { display: block; margin-top: 2px; font-size: 10px; font-weight: 800; letter-spacing: .2em; color: #9fe3ff; text-shadow: 0 0 6px #2a7dff; text-align: center; }
+body[data-route="parlay"] .npc-btn.npc-float, body[data-route="demo"] .npc-btn.npc-float { display: block; }
+body:has(#view .arena) .npc-btn.npc-float, body.asst-open .npc-btn.npc-float { display: none; }

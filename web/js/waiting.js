@@ -266,7 +266,7 @@ export function startArena(root) {
   const v2 = arenaEl?.classList.contains("core2");
   const isDemo = v2;   // aprobado: el centro de control, los rayos múltiples y la onda van en la pantalla principal
   if (arenaEl && v2) startCore(arenaEl, svg, reduceMotion, { demo: isDemo });
-  if (arenaEl && arenaMode === "demo") mountAssistant(arenaEl);   // asistente deportiva: solo en la demo hasta su aprobación
+  if (arenaEl) mountAssistant(arenaEl);   // asistente deportiva Nova (aprobada e integrada)
   else if (arenaEl) mountRing(arenaEl, reduceMotion);
   // Objetos deportivos que el anillo atrae (en la v2 los sustituyen los nodos de partidos)
   if (!v2) runRingObjects(ctl, svg, tween, reduceMotion).catch((e) => { if (e !== ABORT) console.warn("ring:", e); });
