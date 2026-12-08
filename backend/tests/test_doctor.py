@@ -75,3 +75,18 @@ def test_key_roles():
     assert doctor.key_role(jwt) == "service_role"
     assert doctor.auth_headers(jwt)["Authorization"].startswith("Bearer ")
     assert "Authorization" not in doctor.auth_headers("sb_publishable_abc")
+
+
+def test_describe_bad_key_hints_without_revealing():
+    from parley.doctor import describe_bad_key
+    assert "enmascarada" in describe_bad_key("sb_secret_abc••••••")
+    assert "VAPID" in describe_bad_key("abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG", "abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG")
+    assert "pública" in describe_bad_key("sb_publishable_xyz")
+    hint = describe_bad_key("zzz-secret-value-123")
+    assert "zzz" not in hint and "20 caracteres" in hint
+
+
+def test_env_strips_pasted_whitespace(monkeypatch):
+    from parley.settings import env
+    monkeypatch.setenv("X_TEST_KEY", '  "sb_secret_abc"\n')
+    assert env("X_TEST_KEY") == "sb_secret_abc"

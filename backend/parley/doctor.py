@@ -80,6 +80,21 @@ def key_role(key: str) -> str:
         return "desconocido"
 
 
+def describe_bad_key(key: str, vapid_private: str | None = None) -> str:
+    """Pista sobre qué se pegó por error, sin revelar la clave."""
+    if not key:
+        return "está vacía"
+    if "•" in key or "*" in key:
+        return "contiene puntos ocultos: se copió la clave enmascarada, no la real (pulsa el ojo o 'copiar' en Supabase)"
+    if vapid_private and key == vapid_private:
+        return "es la clave privada VAPID, no la de Supabase"
+    if key.startswith("sb_publishable_"):
+        return "es la clave pública (publishable), no la secreta"
+    if key.startswith("http"):
+        return "es una dirección web, no una clave"
+    return f"no empieza por 'sb_secret_' ni 'eyJ' (tiene {len(key)} caracteres; la secreta tiene unos 40-45 y empieza por sb_secret_)"
+
+
 def auth_headers(key: str) -> dict:
     h = {"apikey": key, "Content-Type": "application/json"}
     if key.startswith("eyJ"):  # claves JWT clásicas; las nuevas sb_* van solo en 'apikey'
@@ -107,8 +122,9 @@ def run() -> Report:
     if key_role(service) in ("service_role", "secret"):
         r.ok("SUPABASE_SERVICE_KEY es una clave de servidor (service_role / secret)")
     else:
-        r.fail(f"SUPABASE_SERVICE_KEY parece de tipo '{key_role(service)}'",
-               "En GitHub Secrets debe ir la clave service_role (o secret) de Supabase > Project Settings > API.")
+        r.fail(f"SUPABASE_SERVICE_KEY no es la clave secreta: {describe_bad_key(service, env('VAPID_PRIVATE_KEY', required=False))}",
+               "En Supabase > Project Settings > API Keys > Secret keys pulsa 'copiar' y pégala en el secreto "
+               "SUPABASE_SERVICE_KEY de GitHub (Update secret).")
     if not fe["url"] or not fe["anon"]:
         r.fail("web/config.js no tiene SUPABASE_URL o SUPABASE_ANON_KEY", "Rellénalos (paso 5 de docs/SETUP.md) y vuelve a publicar.")
     else:
@@ -132,7 +148,10 @@ def run() -> Report:
         res = session().get(f"{rest}/{t}", params={"select": ",".join(cols), "limit": 1}, headers=auth_headers(service), timeout=30)
         if res.status_code != 200:
             missing.append(f"{t} (HTTP {res.status_code}: {res.text[:120]})")
-    if missing:
+    if missing and all("HTTP 401" in m for m in missing):
+        r.fail("Supabase rechaza SUPABASE_SERVICE_KEY (HTTP 401: clave no válida); no se pudieron revisar las tablas",
+               "Corrige el secreto SUPABASE_SERVICE_KEY y vuelve a ejecutar este diagnóstico. No hace falta repetir el SQL.")
+    elif missing:
         r.fail("Tablas o columnas que faltan o difieren: " + "; ".join(missing),
                "Ejecuta de nuevo supabase/schema.sql y supabase/002_data.sql en el SQL Editor (son seguros de repetir).")
     else:
