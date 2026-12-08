@@ -86,18 +86,24 @@ Deno.serve(async (req) => {
   if (!contents.length) return json({ error: "sin mensajes" }, 400, h);
   const today = new Intl.DateTimeFormat("es-MX", { timeZone: "America/New_York", dateStyle: "full", timeStyle: "short" }).format(new Date());
   const model = await pickModel(key).catch(() => "gemini-flash-latest");
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: `${SYSTEM}\nFecha y hora actual (Nueva York): ${today}.` }] },
-      contents, tools: TOOLS,
-      generationConfig: { temperature: 0.35, maxOutputTokens: 1400 },
-    }),
+  // Razonamiento interno corto: la asistente responde rápido (los datos los ponen las herramientas, no el modelo)
+  const v = parseFloat((model.match(/gemini-(\d+(?:\.\d+)?)/) || [])[1] || "0");
+  const thinkingConfig = v >= 3 ? { thinkingLevel: "low" } : v >= 2.5 ? { thinkingBudget: 512 } : undefined;
+  const payload = (tc: unknown) => JSON.stringify({
+    systemInstruction: { parts: [{ text: `${SYSTEM}\nFecha y hora actual (Nueva York): ${today}.` }] },
+    contents, tools: TOOLS,
+    generationConfig: { temperature: 0.35, maxOutputTokens: 2048, ...(tc ? { thinkingConfig: tc } : {}) },
   });
+  const t0 = Date.now();
+  const call = (tc: unknown) => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, body: payload(tc),
+  });
+  let r = await call(thinkingConfig);
+  if (r.status === 400 && thinkingConfig) r = await call(undefined);          // modelo sin esa opción
+  if (r.status >= 500) { await new Promise((ok) => setTimeout(ok, 800)); r = await call(thinkingConfig); }   // fallo pasajero: un reintento
   const j = await r.json().catch(() => ({}));
   if (r.status === 429) return json({ error: "cuota", message: "Se alcanzó el límite gratuito de Gemini por ahora; prueba en unos minutos" }, 429, h);
   if (!r.ok) return json({ error: "gemini", message: j?.error?.message || `Gemini respondió ${r.status}`, model }, 502, h);
   const cand = j.candidates?.[0];
-  return json({ model, content: cand?.content || { role: "model", parts: [] }, finish: cand?.finishReason }, 200, h);
+  return json({ model, ms: Date.now() - t0, content: cand?.content || { role: "model", parts: [] }, finish: cand?.finishReason }, 200, h);
 });
