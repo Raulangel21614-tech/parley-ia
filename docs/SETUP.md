@@ -1,7 +1,7 @@
 # Puesta en marcha (todo con planes gratuitos)
 
 Tiempo estimado: 30–45 minutos. No hace falta instalar nada en tu ordenador.
-Orden recomendado: Supabase → claves VAPID → `web/config.js` → GitHub (subir + secretos) → Cloudflare Pages → diagnóstico → iPhone.
+Orden recomendado: Supabase → claves VAPID → `web/config.js` → GitHub (subir + secretos) → GitHub Pages → diagnóstico → iPhone.
 
 ## 1. Supabase (base de datos)
 1. Crea una cuenta en https://supabase.com → *New project* (región cercana; la contraseña de la base de datos guárdala en tu gestor, la app no la necesita).
@@ -41,10 +41,12 @@ Repositorio → **Settings → Secrets and variables → Actions → New reposit
 | `VAPID_PRIVATE_KEY` | clave privada de `tools/vapid.html` |
 | `VAPID_SUBJECT` | `mailto:` + un correo tuyo (lo exige el estándar Web Push; solo lo ven los servicios de push) |
 
-## 6. Cloudflare Pages (hosting de la app)
-1. Cuenta en https://dash.cloudflare.com → **Workers & Pages → Create → Pages → Connect to Git**.
-2. Elige el repositorio. Configuración: *Framework preset* **None**, *Build command* vacío, *Build output directory* **`web`**.
-3. Obtendrás una dirección `https://<nombre>.pages.dev`. Cada cambio en GitHub se publica solo.
+## 6. Hosting de la app: GitHub Pages (recomendado)
+1. Repositorio → **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+2. GitHub → **Actions → Publicar app (GitHub Pages) → Run workflow** (después se publica sola con cada cambio en `web/`).
+3. La dirección es `https://<usuario>.github.io/<repositorio>/` (en minúsculas).
+
+*Alternativa:* Cloudflare Pages (**Workers & Pages → Create → Pages → Connect to Git**, preset **None**, build vacío, directorio **`web`**). Su verificación anti‑bots puede fallar en navegadores integrados.
 
 ## 7. Diagnóstico (comprueba que todo está bien conectado)
 GitHub → **Actions → Diagnóstico del despliegue → Run workflow**. Comprueba, sin mostrar ninguna clave:
@@ -63,7 +65,7 @@ En GitHub → **Actions**:
 4. *Validación de modelos* se ejecuta cada lunes. Lánzala a mano cuando la carga histórica tenga al menos unas semanas de partidos. **Mientras un modelo no pase esa validación, sus selecciones nunca salen en VERDE y no habrá parley diario.** Según el backtest del 7 dic 2026 (`docs/BACKTEST_ETAPA4.md`), ninguno la pasa todavía.
 
 ## 9. iPhone
-1. Abre `https://<nombre>.pages.dev` en **Safari** → Compartir → **Añadir a pantalla de inicio**.
+1. Abre `https://<usuario>.github.io/<repositorio>/` en **Safari** → Compartir → **Añadir a pantalla de inicio**.
 2. Abre la app desde el icono → Configuración → activa las notificaciones.
 3. Para probarlas: GitHub → Actions → *Pruebas* → *Run workflow*.
 
@@ -73,4 +75,4 @@ Requisitos: iOS 16.4 o superior. iOS no permite elegir el sonido ni vibrar desde
 - **Cambiar umbrales del semáforo:** edita `backend/config.yaml` en GitHub; se aplican en el siguiente ciclo y se ven en Configuración.
 - **Si una fuente falla:** aparece en rojo en *Estado de las fuentes* con el error; la app nunca rellena datos que faltan.
 - **Si se filtra la clave secreta:** regenérala en Supabase y actualiza el secreto `SUPABASE_SERVICE_KEY`.
-- **Coste:** 0 €. Todo funciona dentro de los planes gratuitos de GitHub (repositorio público), Supabase y Cloudflare. La app no realiza apuestas ni órdenes en Kalshi.
+- **Coste:** 0 €. Todo funciona dentro de los planes gratuitos de GitHub (repositorio público, Actions y Pages) y Supabase. La app no realiza apuestas ni órdenes en Kalshi.

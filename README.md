@@ -12,7 +12,7 @@ La app nunca inventa selecciones: si no hay valor, lo dice.
 | 3. Backend e integraciones (Kalshi, fuentes, GitHub Actions, push) | ✅ recolección y vinculación probadas con datos reales; escritura en Supabase y push pendientes de probar con tus cuentas (ver `docs/SETUP.md`) |
 | 4. Motor estadístico y backtests | ✅ modelos de equipo (normal / Poisson / binomial negativa), props de jugador, Monte Carlo 20 000, calibración apilada vs. mercado, correlación, semáforo, parley y en vivo; validación semanal contra precios históricos de Kalshi (`validate.yml`). Ningún modelo puede dar VERDE hasta pasar esa validación. Backtest real del 7 dic 2026: **ningún modelo supera todavía a Kalshi** (`docs/BACKTEST_ETAPA4.md`) |
 | 5. Pruebas completas | ✅ 44 pruebas automáticas + ciclo real completo (Kalshi/ESPN → base de datos local → PWA). Pendiente con tus cuentas: SQL en Supabase real, push a iPhone (`docs/PRUEBAS_ETAPA5.md`) |
-| 6. Despliegue y guía final | ✅ preparado: guía `docs/SETUP.md` y diagnóstico del despliegue real (`doctor.yml`). La publicación en GitHub, Supabase y Cloudflare la haces con tus cuentas |
+| 6. Despliegue y guía final | ✅ preparado: guía `docs/SETUP.md` y diagnóstico del despliegue real (`doctor.yml`). Publicada en GitHub Pages (`pages.yml`) con base de datos en Supabase |
 
 ## Estructura
 
@@ -47,7 +47,7 @@ backend/             Python, se ejecuta en GitHub Actions
     validation.py    validación fuera de muestra contra el precio de Kalshi 2 h antes
     runner.py        publica parley diario / en vivo / "no hay parley"
   tests/             pruebas unitarias (fuentes y motor)
-.github/workflows/   ciclo cada 15 min, carga histórica diaria, validación semanal, pruebas
+.github/workflows/   publicación en GitHub Pages, ciclo cada 15 min, carga histórica diaria, validación semanal, pruebas
 supabase/schema.sql  tablas, seguridad (RLS) y funciones push
 supabase/002_data.sql  mercados, partidos, estadísticas, lesiones
 docs/SETUP.md        guía de puesta en marcha paso a paso
