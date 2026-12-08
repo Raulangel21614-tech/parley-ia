@@ -97,12 +97,15 @@ Deno.serve(async (req) => {
     generationConfig: { temperature: 0.35, maxOutputTokens: 2048, ...(tc ? { thinkingConfig: tc } : {}) },
   });
   const t0 = Date.now();
-  const call = (tc: unknown) => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+  // Gemini a veces se queda colgado: cada intento tiene 25 s como máximo y se reintenta una vez
+  const call = (tc: unknown, ms = 25_000) => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, body: payload(tc),
-  });
+    signal: AbortSignal.timeout(ms),
+  }).catch(() => new Response(JSON.stringify({ error: { message: "Gemini tardó demasiado en responder" } }), { status: 504 }));
   let r = await call(thinkingConfig);
   if (r.status === 400 && thinkingConfig) r = await call(undefined);          // modelo sin esa opción
-  if (r.status >= 500) { await new Promise((ok) => setTimeout(ok, 800)); r = await call(thinkingConfig); }   // fallo pasajero: un reintento
+  if (r.status >= 500) { await new Promise((ok) => setTimeout(ok, 500)); r = await call(v >= 3 ? { thinkingLevel: "minimal" } : thinkingConfig, 30_000); }   // fallo pasajero: un reintento
+  if (r.status === 504) return json({ error: "lento", message: "El motor de IA está tardando demasiado ahora mismo; prueba de nuevo en un momento" }, 504, h);
   const j = await r.json().catch(() => ({}));
   if (r.status === 429) return json({ error: "cuota", message: "Se alcanzó el límite gratuito de Gemini por ahora; prueba en unos minutos" }, 429, h);
   if (!r.ok) return json({ error: "gemini", message: j?.error?.message || `Gemini respondió ${r.status}`, model }, 502, h);

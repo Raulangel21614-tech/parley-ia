@@ -170,10 +170,10 @@ async function callServer() {
   if (!base) throw Object.assign(new Error("La app no tiene configurado el servidor"), { code: "cfg" });
   let r;
   try { r = await fetch(`${base}/functions/v1/asistente`, {
-    method: "POST",
+    method: "POST", signal: AbortSignal.timeout(75_000),   // nunca se queda «pensando» para siempre
     headers: { "Content-Type": "application/json", apikey: cfg().SUPABASE_ANON_KEY || "" },
     body: JSON.stringify({ contents }),
-  }); } catch { throw Object.assign(new Error("sin conexión"), { code: "red" }); }   // sin internet o servidor aún no publicado
+  }); } catch (e) { throw Object.assign(new Error("sin conexión"), { code: e?.name === "TimeoutError" ? "lento" : "red" }); }   // sin internet o servidor aún no publicado
   let j = {};
   try { j = await r.json(); } catch {}
   if (!r.ok) throw Object.assign(new Error(j.message || j.error || `Servidor ${r.status}`), { code: j.error || r.status });
@@ -220,6 +220,7 @@ async function ask(q) {
     thinking("");
     const msg = e.code === "sin_clave" ? "Todavía no estoy conectada a mi motor de IA: falta configurar la clave de Gemini en el servidor."
       : e.code === "cuota" ? "Alcancé el límite gratuito de consultas por ahora. Prueba de nuevo en unos minutos."
+      : e.code === "lento" || e.code === 504 ? "Mi motor de IA está tardando demasiado ahora mismo. Prueba de nuevo en un momento."
       : e.code === 404 || e.code === "404" || e.code === "red" ? "No consigo conectar con mi servidor: o todavía no está publicado o no hay conexión a internet. En cuanto esté listo podré responderte."
       : `No pude completar la consulta (${e.message}).`;
     addMsg("bot", msg);
