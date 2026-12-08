@@ -28,8 +28,10 @@ jobs:
       - name: Comprobar secretos
         id: chk
         run: |
+          [ -n "$SUPABASE_ACCESS_TOKEN" ] && echo "SUPABASE_ACCESS_TOKEN: encontrado" || echo "::warning::SUPABASE_ACCESS_TOKEN: NO encontrado"
+          [ -n "$GEMINI_API_KEY" ] && echo "GEMINI_API_KEY: encontrado" || echo "::warning::GEMINI_API_KEY: NO encontrado"
           if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$GEMINI_API_KEY" ]; then
-            echo "::warning::Faltan los secretos SUPABASE_ACCESS_TOKEN y/o GEMINI_API_KEY: la asistente no se publica todavía"
+            echo "::warning::La asistente no se publica todavía"
             echo "ok=0" >> "$GITHUB_OUTPUT"
           else
             echo "ok=1" >> "$GITHUB_OUTPUT"
