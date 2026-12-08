@@ -159,6 +159,23 @@ def test_parlay_requires_two_greens():
     assert parlay.select([a, b], RULES)[0] is None
 
 
+def test_minimum_daily_parlay_allows_yellow_never_red():
+    a = _ev("A", "e1", 0.70, 0.78)
+    b = _ev("B", "e2", 0.70, 0.78)
+    b.light = "yellow"
+    best, _ = parlay.select([a, b], RULES, lights=("green", "yellow"))
+    assert best is not None and best.joint_ev > 0
+    b.light = "red"
+    assert parlay.select([a, b], RULES, lights=("green", "yellow", "red"))[0] is None
+
+
+def test_minimum_daily_parlay_needs_positive_value():
+    a = _ev("A", "e1", 0.70, 0.78)
+    b = _ev("B", "e2", 0.70, 0.70)   # ev = 0.70 - 0.70 - 0.02 < 0
+    b.light = "yellow"
+    assert parlay.select([a, b], RULES, lights=("green", "yellow"))[0] is None
+
+
 def test_player_model_projection():
     rows = []
     r = np.random.default_rng(3)

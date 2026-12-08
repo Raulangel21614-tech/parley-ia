@@ -1,7 +1,9 @@
 """Selección del parley de dos patas con detector de correlación.
 
 Reglas:
-* Solo patas VERDES.
+* Primero solo patas VERDES. Si no hay combinación VERDE, el "parlay mínimo del día" (decisión del
+  usuario: al menos un parlay al día siempre que salga del análisis) admite patas AMARILLAS con valor
+  esperado positivo; nunca ROJAS, y el valor conjunto tiene que seguir siendo positivo.
 * Nunca se repite partido, equipo ni jugador: las dos patas son de partidos distintos y de equipos
   distintos (decisión del usuario: nada de equipos ni jugadas duplicadas).
 * Partidos distintos: se asume independencia (eventos separados, sin jugadores compartidos) y se indica.
@@ -61,8 +63,10 @@ def pair(a: Evaluation, b: Evaluation, rules: dict) -> tuple[ParlayChoice | None
     return ParlayChoice(a, b, joint, lo, hi, method, corr, note, decimal, joint_ev, score), "ok"
 
 
-def select(evals: list[Evaluation], rules: dict, max_alternatives: int = 6) -> tuple[ParlayChoice | None, list[dict]]:
-    greens = sorted([e for e in evals if e.light == "green" and e.ask], key=lambda e: -(e.ev or 0))[:60]
+def select(evals: list[Evaluation], rules: dict, max_alternatives: int = 6,
+           lights: tuple[str, ...] = ("green",)) -> tuple[ParlayChoice | None, list[dict]]:
+    greens = sorted([e for e in evals if e.light in lights and e.light != "red" and e.ask and (e.ev or 0) > 0],
+                    key=lambda e: -(e.ev or 0))[:60]
     best, rejected = None, []
     for a, b in combinations(greens, 2):
         c, why = pair(a, b, rules)
@@ -77,7 +81,7 @@ def select(evals: list[Evaluation], rules: dict, max_alternatives: int = 6) -> t
             rejected.append({"a": a, "b": b, "why": f"puntuación inferior ({c.score:.3f} < {best.score:.3f})"})
     alternatives = []
     # Alternativas individuales relevantes descartadas (las mejores no verdes)
-    for e in sorted([e for e in evals if e.light != "green" and e.ev is not None], key=lambda e: -e.ev)[:max_alternatives]:
+    for e in sorted([e for e in evals if e.light not in lights and e.ev is not None], key=lambda e: -e.ev)[:max_alternatives]:
         alternatives.append({"label": f"{e.market.get('subject_name') or e.market['event_title']} · {e.market['title']}",
                              "ticker": e.market["ticker"], "reason_rejected": "; ".join(e.reasons) or "sin valor suficiente"})
     for r in rejected[:max_alternatives]:

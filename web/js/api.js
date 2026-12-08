@@ -132,14 +132,21 @@ async function restAll(path, page = 1000, max = 20000) {
  */
 export async function getKalshiMatchedEvents() {
   const since = new Date(Date.now() - 60 * 60e3).toISOString(), now = new Date().toISOString();
-  const rows = await restAll(`kalshi_markets?select=matched_event_id&matched_event_id=not.is.null&status=in.(active,open)&updated_at=gte.${since}&close_time=gt.${now}&order=ticker`, 1000, 8000);
+  const rows = await restAll(`kalshi_markets?select=matched_event_id,market_type,series_ticker,event_ticker,event_title&matched_event_id=not.is.null&status=in.(active,open)&updated_at=gte.${since}&close_time=gt.${now}&order=ticker`, 1000, 8000);
   const ids = [...new Set(rows.map((r) => r.matched_event_id))].filter((id) => /^[a-z]+:[a-z0-9]+:[A-Za-z0-9_-]+$/.test(id)).slice(0, 150);
-  if (!ids.length) return { events: [], teams: {}, checkedAt: now };
+  if (!ids.length) return { events: [], teams: {}, kalshi: {}, checkedAt: now };
+  // Página del partido en Kalshi: se prefiere el mercado de ganador (moneyline) del evento
+  const PREF = ["moneyline", "game", "winner", "spread", "total"];
+  const kalshi = {};
+  for (const r of rows) {
+    const k = kalshi[r.matched_event_id], rank = (t) => { const i = PREF.indexOf(t); return i < 0 ? 99 : i; };
+    if (!k || rank(r.market_type) < rank(k.market_type)) kalshi[r.matched_event_id] = r;
+  }
   const list = (xs) => encodeURIComponent(xs.map((x) => `"${x}"`).join(","));
   const events = (await rest(`sport_events?select=id,league,sport,start_time,status,status_detail,home_team_id,away_team_id,home_score,away_score,updated_at&id=in.(${list(ids)})`)) || [];
   const tids = [...new Set(events.flatMap((e) => [e.home_team_id, e.away_team_id]).filter(Boolean))];
   const teams = tids.length ? (await rest(`teams?select=id,abbr,display_name,name,logo_url&id=in.(${list(tids)})`)) || [] : [];
-  return { events, teams: Object.fromEntries(teams.map((t) => [t.id, t])), checkedAt: now };
+  return { events, teams: Object.fromEntries(teams.map((t) => [t.id, t])), kalshi, checkedAt: now };
 }
 
 /** Predicciones liquidadas (con resultado). */

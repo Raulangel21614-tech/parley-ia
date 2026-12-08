@@ -287,7 +287,7 @@ export function startArena(root) {
     }
   })().catch((e) => { if (e !== ABORT) console.warn("arena:", e); });
 }
-const pickRunner = () => { const id = draw("runner", RUNNERS.map((r) => r.id)); return RUNNERS.find((r) => r.id === id); };
+const pickRunner = () => { const id = draw("runner", RUN_ACTIVE.map((r) => r.id)); return RUN_ACTIVE.find((r) => r.id === id); };
 
 function ladderMarkup(H) {
   let rungs = "";
@@ -469,7 +469,7 @@ async function peekEpisode(ctl, R) {
 // ---------- Escena 3: uno empuja a otro de broma, el otro se cae, se levanta y lo persigue hasta agotarse
 async function prankEpisode(ctl, RA, RB) {
   if (RA.id === RB.id) return;
-  const lane = 400;
+  const lane = RA.lane >= 480 ? 524 : 400;
   const a = grab(ctl, RA), b = grab(ctl, RB);
   // B se para a mirar el regalo; A se le acerca por detrás
   const bx = clamp(b.x, 80, 260);
@@ -622,10 +622,61 @@ const GRASS = (() => {
   </g>`;
 })();
 
+// ---------- Fondo futurista animado (v2): espacio con estrellas, nebulosas, barrido de luz, horizonte de neón
+// y un suelo de rejilla en perspectiva cuyas líneas avanzan hacia nosotros. Todo SVG + CSS (sin filtros).
+const FUTURE_BG = (() => {
+  let sd = 77;
+  const rnd = () => ((sd = (sd * 9301 + 49297) % 233280) / 233280);
+  const HZ = 452, VPX = 170;
+  let stars = "";
+  for (let i = 0; i < 90; i++) {
+    const x = -60 + rnd() * 460, y = -40 + rnd() * (HZ - 10), r = 0.35 + rnd() * (rnd() < 0.15 ? 1.3 : 0.7);
+    stars += `<circle class="fstar" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(2)}" style="--d:${(rnd() * 5).toFixed(2)}s;--t:${(2.2 + rnd() * 3).toFixed(2)}s"/>`;
+  }
+  let vlines = "";
+  for (let i = -14; i <= 14; i++) vlines += `<path d="M${VPX} ${HZ}L${(VPX + i * 46).toFixed(1)} 760"/>`;
+  let hlines = "";
+  for (let i = 0; i < 9; i++) hlines += `<path class="fgrid-h" style="--d:${(-i * 0.5).toFixed(2)}s" d="M-400 ${HZ}H740"/>`;
+  let hexes = "";
+  for (let i = 0; i < 12; i++) {
+    const x = rnd() * 340, y = 120 + rnd() * 320, k = 0.5 + rnd() * 0.9;
+    hexes += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${k.toFixed(2)})"><path class="fhex" style="--d:${(rnd() * 9).toFixed(2)}s" d="M0-7L6-3.5V3.5L0 7L-6 3.5V-3.5Z"/></g>`;
+  }
+  return `<g class="future" aria-hidden="true">
+    <defs>
+      <linearGradient id="fsky" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="-160" y2="${HZ}"><stop offset="0" stop-color="#01020a"/><stop offset=".45" stop-color="#050a2a"/><stop offset=".8" stop-color="#120c45"/><stop offset="1" stop-color="#2a1260"/></linearGradient>
+      <linearGradient id="ffloor" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${HZ}" y2="760"><stop offset="0" stop-color="#1a0b45"/><stop offset=".25" stop-color="#090a2c"/><stop offset="1" stop-color="#03040f"/></linearGradient>
+      <radialGradient id="fneb1"><stop offset="0" stop-color="#7a4dff" stop-opacity=".45"/><stop offset="1" stop-color="#7a4dff" stop-opacity="0"/></radialGradient>
+      <radialGradient id="fneb2"><stop offset="0" stop-color="#22b8ff" stop-opacity=".32"/><stop offset="1" stop-color="#22b8ff" stop-opacity="0"/></radialGradient>
+      <radialGradient id="fneb3"><stop offset="0" stop-color="#ff3fb4" stop-opacity=".22"/><stop offset="1" stop-color="#ff3fb4" stop-opacity="0"/></radialGradient>
+      <linearGradient id="fbeam" x1="0" x2="1"><stop offset="0" stop-color="#8fd8ff" stop-opacity="0"/><stop offset=".5" stop-color="#8fd8ff" stop-opacity=".16"/><stop offset="1" stop-color="#8fd8ff" stop-opacity="0"/></linearGradient>
+      <linearGradient id="fhz" x1="0" x2="1"><stop offset="0" stop-color="#22b8ff" stop-opacity="0"/><stop offset=".3" stop-color="#5fd0ff"/><stop offset=".5" stop-color="#c9a8ff"/><stop offset=".7" stop-color="#5fd0ff"/><stop offset="1" stop-color="#22b8ff" stop-opacity="0"/></linearGradient>
+      <linearGradient id="fgridfade" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${HZ}" y2="760"><stop offset="0" stop-color="#7f8cff" stop-opacity=".05"/><stop offset=".2" stop-color="#7f8cff" stop-opacity=".45"/><stop offset="1" stop-color="#9a7dff" stop-opacity=".7"/></linearGradient>
+      <clipPath id="ffloor-clip" clipPathUnits="userSpaceOnUse"><rect x="-400" y="${HZ}" width="1140" height="320"/></clipPath>
+    </defs>
+    <rect x="-400" y="-200" width="1140" height="${HZ + 200}" fill="url(#fsky)"/>
+    <ellipse class="fneb fneb-a" cx="70" cy="150" rx="190" ry="120" fill="url(#fneb1)"/>
+    <ellipse class="fneb fneb-b" cx="290" cy="250" rx="170" ry="110" fill="url(#fneb2)"/>
+    <ellipse class="fneb fneb-c" cx="200" cy="40" rx="160" ry="90" fill="url(#fneb3)"/>
+    <g class="fstars">${stars}</g>
+    <rect class="fbeam" x="-200" y="-200" width="140" height="${HZ + 200}" fill="url(#fbeam)"/>
+    <g class="fhexes">${hexes}</g>
+    <rect x="-400" y="${HZ}" width="1140" height="320" fill="url(#ffloor)"/>
+    <g clip-path="url(#ffloor-clip)" stroke="url(#fgridfade)" stroke-width=".8" fill="none">${vlines}${hlines}</g>
+    <ellipse class="fhz-glow" cx="${VPX}" cy="${HZ}" rx="260" ry="22" fill="url(#fneb1)"/>
+    <rect class="fhz" x="-60" y="${HZ - 0.8}" width="460" height="1.6" fill="url(#fhz)"/>
+  </g>`;
+})();
+// Jugadores en la v2: un poco más pequeños y abajo, en su franja del suelo (delante del núcleo)
+const V2_LANES = { nba: 500, bsb: 508, soc: 518, box: 528, mma: 538 };
+let RUN_ACTIVE = RUNNERS;
+const runnersFor = (v2) => (v2 ? RUNNERS.map((r) => ({ ...r, lane: V2_LANES[r.id] ?? 520, scale: +(r.scale * 0.72).toFixed(3) })) : RUNNERS);
+
 /** state: "locked" (sin parlay: candado rojo) o "ready" (parlay listo: candado verde y destellos). */
 /** sports: deportes del parlay (o de lo que se está analizando); el anillo solo atrae esos objetos. */
 export function giftArena(state = "locked", sports = []) {
-  const back = RUNNERS.filter((r) => r.lane < 356), front = RUNNERS.filter((r) => r.lane >= 356).sort((a, b) => a.lane - b.lane);
+  RUN_ACTIVE = runnersFor(arenaMode !== "v1");
+  const back = RUN_ACTIVE.filter((r) => r.lane < 356), front = RUN_ACTIVE.filter((r) => r.lane >= 356).sort((a, b) => a.lane - b.lane);
   const label = state === "ready" ? L("Parlay listo: toca el regalo para abrirlo", "Parlay ready: tap the gift to open it") : L("La IA sigue analizando: el regalo se abrirá cuando haya un parlay", "The AI is still analyzing: the gift will open when there is a parlay");
   const v2 = arenaMode !== "v1";
   // v2: el regalo original, sin cambios de diseño, un 30 % más pequeño y centrado en el agujero del anillo
@@ -634,8 +685,7 @@ export function giftArena(state = "locked", sports = []) {
   const halo = v2 ? `<ellipse class="gift-halo" cx="170" cy="${gy}" rx="64" ry="54" fill="url(#gift-halo)"/>` : GIFT_HALO;
   return `<div class="arena ${state}${v2 ? " core2" : ""}" role="img" aria-label="${label}" data-sports="${[...new Set(sports)].filter((x) => /^[a-z_]+$/.test(x)).join(",")}">
     <svg viewBox="0 56 340 552" preserveAspectRatio="xMidYMid meet" class="arena-bg" aria-hidden="true">${DEFS}
-      ${STADIUM}
-      ${GRASS}
+      ${v2 ? FUTURE_BG : `${STADIUM}${GRASS}`}
     </svg>
     ${RING_BACK}
     <svg viewBox="0 56 340 552" preserveAspectRatio="xMidYMid meet" class="arena-svg">

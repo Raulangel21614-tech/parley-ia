@@ -181,7 +181,7 @@ def _prediction_row(e: Evaluation, bundle: dict, kind: str, parlay_id=None, leg=
     }
 
 
-def _verify_executable(e: Evaluation, th: dict, contracts: int = 100) -> tuple[bool, dict | None, str]:
+def _verify_executable(e: Evaluation, th: dict, contracts: int = 100, min_ev: float | None = None) -> tuple[bool, dict | None, str]:
     """Antes de publicar: el contrato sigue abierto y el libro real mantiene el valor."""
     try:
         mk = kalshi.market(e.market["ticker"])
@@ -194,7 +194,8 @@ def _verify_executable(e: Evaluation, th: dict, contracts: int = 100) -> tuple[b
     if not q["filled"]:
         return False, q, "sin contratos disponibles"
     ev = e.p_final - q["avg_price"] - q["fee"] / q["filled"]
-    if ev < th["green_min_ev"]:
+    need = th["green_min_ev"] if min_ev is None else min_ev
+    if ev < need:
         return False, q, f"con el precio real del libro el valor baja a {ev*100:+.1f}¢"
     return True, q, "ok"
 
@@ -220,10 +221,17 @@ def run_parlay(evals: list[Evaluation], bundle: dict, now: datetime) -> str:
             if now + timedelta(minutes=80) < datetime.fromisoformat(bundle["events"][e.market["matched_event_id"]]["start_time"].replace("Z", "+00:00")) < day_end]
     best, alternatives = parlay_sel.select(pool, rules)
     greens = sum(1 for e in pool if e.light == "green")
+    tier = "green"
     if not best:
-        _daily_row(target, f"{len(pool)} contratos de hoy evaluados; {greens} cumplen todos los criterios VERDES. "
-                           "Se necesitan dos compatibles con valor conjunto positivo.", len(pool))
-        return f"sin parlay: {greens} verdes de {len(pool)}"
+        # Parlay mínimo del día: del mismo análisis, patas VERDES o AMARILLAS con valor positivo (nunca ROJAS)
+        best, alternatives = parlay_sel.select(pool, rules, lights=("green", "yellow"))
+        tier = "minimum"
+    if not best:
+        yellows = sum(1 for e in pool if e.light == "yellow")
+        _daily_row(target, f"{len(pool)} contratos de hoy evaluados; {greens} VERDES y {yellows} AMARILLOS. "
+                           "Ni siquiera con el criterio mínimo hay dos compatibles con valor conjunto positivo: "
+                           "no se publica nada que el análisis no respalde.", len(pool))
+        return f"sin parlay: {greens} verdes y {yellows} amarillos de {len(pool)}"
     starts = [datetime.fromisoformat(bundle["events"][x.market["matched_event_id"]]["start_time"].replace("Z", "+00:00")) for x in (best.a, best.b)]
     first = min(starts)
     hours_left = (first - now).total_seconds() / 3600
@@ -233,15 +241,21 @@ def run_parlay(evals: list[Evaluation], bundle: dict, now: datetime) -> str:
         return f"candidato en espera ({hours_left:.1f} h para el primer partido)"
     quotes = []
     for leg in (best.a, best.b):
-        ok, q, why = _verify_executable(leg, th)
+        ok, q, why = _verify_executable(leg, th, min_ev=None if tier == "green" else th["yellow_min_ev"])
         if not ok:
             _daily_row(target, f"La mejor combinación no superó la verificación final: {why}. Se sigue analizando.", len(pool))
             return f"verificación fallida: {why}"
         quotes.append(q)
     decimal = 1 / (quotes[0]["avg_price"] * quotes[1]["avg_price"])
     reasoning = {
+        "tier": tier,
         "why_combination": (f"Las dos patas cumplen todos los criterios VERDES y su combinación tiene un valor conjunto "
-                            f"estimado de {best.joint_ev*100:+.1f}% con cuota ilustrativa {decimal:.2f} (objetivo {rules['target_decimal']})."),
+                            f"estimado de {best.joint_ev*100:+.1f}% con cuota ilustrativa {decimal:.2f} (objetivo {rules['target_decimal']})."
+                            if tier == "green" else
+                            f"Parlay mínimo del día: hoy no había dos selecciones VERDES compatibles, así que se eligió la mejor "
+                            f"combinación del análisis con patas VERDES o AMARILLAS, cada una con valor esperado positivo tras "
+                            f"comisiones (verificado con el libro real de Kalshi), y valor conjunto estimado de {best.joint_ev*100:+.1f}% "
+                            f"con cuota ilustrativa {decimal:.2f}. Tiene más incertidumbre que un parlay VERDE."),
         "joint_explanation": best.note,
         "uncertainty": f"Probabilidad conjunta {best.joint*100:.0f}% (intervalo aprox. {best.joint_low*100:.0f}–{best.joint_high*100:.0f}%)",
         "alternatives": alternatives,
@@ -258,7 +272,7 @@ def run_parlay(evals: list[Evaluation], bundle: dict, now: datetime) -> str:
                               _prediction_row(best.b, bundle, "parlay_leg", prow["id"], 1, quotes[1])])
     try:
         from ..push import send_all
-        send_all("Parlay de hoy listo", f"{best.a.market['title']} + {best.b.market['title']} · cuota ilustrativa {decimal:.2f}")
+        send_all("Parlay de hoy listo" if tier == "green" else "Parlay mínimo de hoy listo", f"{best.a.market['title']} + {best.b.market['title']} · cuota ilustrativa {decimal:.2f}")
     except Exception as ex:
         log.warning("Push no enviado: %s", ex)
     return f"PARLAY PUBLICADO (cuota {decimal:.2f})"

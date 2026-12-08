@@ -162,6 +162,7 @@ function renderCards(el, parlay, legs, animate) {
   const native = parlay.native_combo_ticker;
   el.innerHTML = header(parlay) + `
     ${invalid ? `<div class="notice err">${L(`Este parlay fue invalidado después de publicarse (${esc(parlay.message || "nueva información")}). Se conserva tal como se publicó para evaluar resultados con honestidad.`, `This parlay was invalidated after it was published (${esc(parlay.message || "new information")}). It is kept as published to evaluate results honestly.`)}</div>` : ""}
+    ${parlay.reasoning?.tier === "minimum" ? `<div class="notice warn">${L("PARLAY MÍNIMO DEL DÍA: hoy no había dos selecciones VERDES compatibles. Es la mejor combinación del análisis (patas verdes o amarillas, cada una con valor positivo tras comisiones), con más incertidumbre que un parlay verde.", "MINIMUM PARLAY OF THE DAY: there were no two compatible GREEN picks today. It is the best combination from the analysis (green or yellow legs, each with positive value after fees), with more uncertainty than a green parlay.")}</div>` : ""}
     <div class="odds-hero ${animate ? "reveal-odds" : ""}">
       <div>
         <div class="label">${L("Cuota decimal combinada estimada", "Estimated combined decimal odds")}</div>

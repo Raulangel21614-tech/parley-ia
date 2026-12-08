@@ -13,7 +13,7 @@
 
 import { mountRing, project, RING2 } from "./ring.js";
 import { getKalshiMatchedEvents, isConfigured } from "./api.js";
-import { sportOf, SPORT_ICON } from "./util.js";
+import { sportOf, SPORT_ICON, kalshiMarketUrl } from "./util.js";
 import { L, locale } from "./i18n.js";
 
 const G = RING2;
@@ -70,10 +70,15 @@ function teamView(t, espn) {
   return { name, abbr: abbr.slice(0, 5), logo: t?.logo_url || espn?.logo || "" };
 }
 
+// Partidos vistos EN VIVO en esta sesión y cuándo se vio por primera vez que terminaron: al acabar, el nodo
+// muestra FINAL con el marcador unos minutos y después deja su sitio a otro partido.
+const seenLive = new Set(), finalAt = new Map();
+const FINAL_SHOW_MS = 12 * 60e3;
+
 /** Lista de enfrentamientos verificados para los nodos (máx. 6). */
 export async function loadMatches() {
   if (!isConfigured()) return { items: [], note: L("Conexión con Kalshi no configurada", "Kalshi connection not configured"), configured: false };
-  const { events, teams, checkedAt } = await getKalshiMatchedEvents();
+  const { events, teams, kalshi, checkedAt } = await getKalshiMatchedEvents();
   const now = Date.now();
   // Solo hace falta verificar en ESPN los que pueden estar en juego o recién terminados
   const need = events.filter((e) => ESPN_PATH[e.league] && new Date(e.start_time).getTime() < now + 20 * 60e3 && new Date(e.start_time).getTime() > now - 10 * 3600e3);
@@ -108,14 +113,23 @@ export async function loadMatches() {
     }
     if (status === "upcoming" && start > now + 36 * 3600e3) continue;
     if (status === "final" && start < now - 8 * 3600e3) continue;
-    items.push({
+    if (status === "live") seenLive.add(e.id);
+    let recentFinal = false;
+    if (status === "final" && seenLive.has(e.id)) {
+      if (!finalAt.has(e.id)) finalAt.set(e.id, now);
+      recentFinal = now - finalAt.get(e.id) < FINAL_SHOW_MS;
+    }
+    const km = kalshi?.[e.id];
+    const url = km ? kalshiMarketUrl({ series_ticker: km.series_ticker, event_ticker: km.event_ticker, event_name: String(km.event_title || "").split(":")[0] }) : "";
+    items.push({ url, recentFinal,
       id: e.id, sport: e.sport, league: e.league, start, status, detail, verified,
       home: teamView(teams[e.home_team_id], live?.home), away: teamView(teams[e.away_team_id], live?.away),
       hs: hs ?? null, as: as ?? null,
     });
   }
-  const rank = { live: 0, upcoming: 1, final: 2 };
-  items.sort((a, b) => rank[a.status] - rank[b.status] || (a.status === "final" ? b.start - a.start : a.start - b.start));
+  // EN VIVO, los que acaban de terminar (FINAL unos minutos), PRÓXIMOS y, si faltan, otros FINAL
+  const rk = (m) => (m.status === "live" ? 0 : m.recentFinal ? 1 : m.status === "upcoming" ? 2 : 3);
+  items.sort((a, b) => rk(a) - rk(b) || (a.status === "final" ? b.start - a.start : a.start - b.start));
   const pick = items.slice(0, MAX_NODES);
   const espnOk = [...boards.values()].some(Boolean), espnFail = [...boards.values()].some((b) => !b);
   return { items: pick, checkedAt, configured: true, espnOk, espnFail, needEspn: boards.size > 0, counts: { live: items.filter((i) => i.status === "live").length, upcoming: items.filter((i) => i.status === "upcoming").length } };
@@ -189,6 +203,14 @@ export function startCore(arena, svg, reduceMotion) {
       g.setAttribute("class", `mnode ${m.status}`);
       g.innerHTML = cardMarkup(m);
       g.querySelectorAll("image.mlogo").forEach((im) => im.addEventListener("error", () => im.remove(), { once: true }));
+      // Tocar el partido abre su página en Kalshi (sin abrir el regalo que hay debajo)
+      const card = g.querySelector(".mcard");
+      if (m.url) {
+        card.classList.add("tappable");
+        card.setAttribute("role", "link");
+        card.setAttribute("aria-label", `${m.home.name || m.home.abbr} vs ${m.away.name || m.away.abbr}: ${L("abrir en Kalshi", "open on Kalshi")}`);
+        card.addEventListener("click", (ev) => { ev.preventDefault(); ev.stopPropagation(); window.open(m.url, "_blank", "noopener"); });
+      }
       host.appendChild(g);
       return { m, g, card: g.querySelector(".mcard"), stem: g.querySelector(".mstem"), i, d: 0, discharge: Math.random() * 3 };
     });
@@ -322,7 +344,7 @@ export function startCore(arena, svg, reduceMotion) {
     try {
       const r = await loadMatches();
       if (stopped || !arena.isConnected) return;
-      const key = JSON.stringify(r.items.map((m) => [m.id, m.status, m.hs, m.as, m.detail]));
+      const key = JSON.stringify(r.items.map((m) => [m.id, m.status, m.hs, m.as, m.detail, m.url]));
       if (key !== items.key) { items = r.items; items.key = key; build(items); ring?.redraw?.(); }
       if (!r.configured) setStatus(esc(r.note));
       else if (!r.items.length) setStatus(L("Ahora mismo no hay partidos verificados con mercado abierto en Kalshi", "No verified games with an open Kalshi market right now"));
