@@ -43,7 +43,7 @@ jobs:
           version: latest
       - name: Guardar la clave de Gemini en Supabase
         if: steps.chk.outputs.ok == '1'
-        run: supabase secrets set --project-ref "$PROJECT_REF" GEMINI_API_KEY="$GEMINI_API_KEY"
+        run: supabase secrets set --yes --project-ref "$PROJECT_REF" GEMINI_API_KEY="$GEMINI_API_KEY"
       - name: Publicar la función
         if: steps.chk.outputs.ok == '1'
-        run: supabase functions deploy asistente --project-ref "$PROJECT_REF" --no-verify-jwt
+        run: supabase functions deploy asistente --yes --project-ref "$PROJECT_REF" --no-verify-jwt
