@@ -186,6 +186,7 @@ const DEFS = `<defs>${RING_DEFS}
 import { L } from "./i18n.js";
 import { RING_DEFS, RING_BACK, RING_FRONT, RING_ORBS, GIFT_HALO, runRingObjects, mountRing, RING2 } from "./ring.js";
 import { startCore } from "./core.js";
+import { futureTitle, runTitleFx } from "./title.js";
 // Núcleo 3D con nodos de partidos de Kalshi (aprobado: es la pantalla principal). "demo" = igual con la etiqueta DEMO.
 let arenaMode = "v2";
 export function setArenaMode(m) { arenaMode = m === "demo" ? "demo" : m === "v1" ? "v1" : "v2"; }
@@ -266,7 +267,19 @@ export function startArena(root) {
   else if (arenaEl) mountRing(arenaEl, reduceMotion);
   // Objetos deportivos que el anillo atrae (en la v2 los sustituyen los nodos de partidos)
   if (!v2) runRingObjects(ctl, svg, tween, reduceMotion).catch((e) => { if (e !== ABORT) console.warn("ring:", e); });
-  const letters = buildTitle(svg);
+  // v2: título futurista con corriente; de vez en cuando un rayo baja hasta el regalo
+  if (v2) {
+    const giftTop = () => {
+      const g = svg.querySelector(".gift-core"), m = svg.getScreenCTM();
+      if (!g || !m) return { x: 170, y: 250 };
+      const r = g.getBoundingClientRect(), inv = m.inverse();
+      const pt = new DOMPoint(r.left + r.width / 2, r.top + r.height * 0.12).matrixTransform(inv);
+      return { x: pt.x, y: pt.y };
+    };
+    const zap = () => { arenaEl.classList.add("zap"); setTimeout(() => arenaEl.classList.remove("zap"), 520); };
+    runTitleFx(svg, giftTop, reduceMotion, zap);
+  }
+  const letters = v2 ? [] : buildTitle(svg);
   if (!letters) return; // sin medidas (no visible): se queda el título fijo
   // Cada ~10 s empieza una escena (si la anterior aún dura, 2 s después de que acabe).
   // Se alternan: alguien espía el regalo, se cae una letra (y la suben con la escalera) o hay una broma.
@@ -689,7 +702,7 @@ export function giftArena(state = "locked", sports = []) {
     </svg>
     ${RING_BACK}
     <svg viewBox="0 56 340 552" preserveAspectRatio="xMidYMid meet" class="arena-svg">
-      <g class="ttl"><text class="ttl-full" x="170" y="${TITLE_Y}" text-anchor="middle">${TITLE}</text></g>
+      ${v2 ? futureTitle(TITLE, 170, TITLE_Y - 2, 26) : `<g class="ttl"><text class="ttl-full" x="170" y="${TITLE_Y}" text-anchor="middle">${TITLE}</text></g>`}
       ${back.map(runnerSvg).join("")}
       ${halo}
       ${gift}
@@ -700,8 +713,7 @@ export function giftArena(state = "locked", sports = []) {
     ${v2 ? `<svg viewBox="0 56 340 552" preserveAspectRatio="xMidYMid meet" class="arena-nodes" aria-hidden="true">
       <defs><linearGradient id="mcard-sheen" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".1"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
       <g class="core-nodes"></g></svg>
-    ${arenaMode === "demo" ? `<div class="core-tag">DEMO · ${L("núcleo 3D con partidos de Kalshi", "3D core with Kalshi games")}</div>` : ""}
-    <div class="core-status">${L("Cargando partidos de Kalshi…", "Loading Kalshi games…")}</div>` : ""}
+    ${arenaMode === "demo" ? `<div class="core-tag">DEMO · ${L("núcleo 3D con partidos de Kalshi", "3D core with Kalshi games")}</div>` : ""}` : ""}
     ${state === "ready" ? `<div class="arena-hint">${L("¡Parlay listo! <b>Toca el regalo</b>", "Parlay ready! <b>Tap the gift</b>")}</div>` : ""}
   </div>`;
 }

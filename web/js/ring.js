@@ -74,7 +74,7 @@ void main() {
   vec3 n = vec3(cv * cos(u), sv, cv * sin(u));
   float facing = dot(n, vec3(0.0, u_cam.y, -u_cam.x));
   float ends = pow(sin(3.14159 * a_s), 0.6);
-  float base = 0.26 + fract(seed * 3.31) * 0.40;
+  float base = 0.22 + fract(seed * 3.31) * 0.34;   // más filamentos: cada uno un poco más tenue
   v_a = base * ends * (0.38 + 0.62 * smoothstep(-0.35, 0.7, facing)) * (1.0 + 0.8 * u_boost);
   // v2: la pared interior del tubo más tenue, para que el agujero y su círculo interior se lean bien
   v_a *= mix(1.0, 0.3, u_inner * smoothstep(-0.45, -0.85, cv));
@@ -215,7 +215,7 @@ void main() {
 // ---------- geometría (fija: misma semilla en cada pintado)
 let seed = 23;
 const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
-const N_FIL = 560, SEG = 34, N_CORONA = 76, N_PART = 120;
+const N_FIL = 680, SEG = 40, N_CORONA = 90, N_PART = 150;
 
 function buildGeometry(G) {
   seed = 23;
@@ -315,7 +315,7 @@ function compile(gl, vs, fs) {
 
 /** Un lienzo (mitad de atrás, side=+1, o de delante, side=-1). */
 function makeLayer(canvas, side, G) {
-  const gl = canvas.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: true, depth: false, stencil: false, powerPreference: "low-power" });
+  const gl = canvas.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: true, depth: false, stencil: false, powerPreference: "default" });
   if (!gl) return null;
   const GEO = geoFor(G);
   const COS = Math.cos(G.tilt), SIN = Math.sin(G.tilt);
@@ -408,7 +408,9 @@ export function mountRing(arena, reduceMotion, G = RING, extra = null) {
   try { back = makeLayer(cb, 1, G); front = makeLayer(cf, -1, G); } catch (e) { console.warn("anillo WebGL:", e); }
   if (!back || !front) { back?.destroy(); front?.destroy(); arena.classList.add("no-gl"); return null; }
   // calidad: nivel 0 nítido; si los fotogramas van lentos se baja resolución y nº de filamentos
-  const LEVELS = [{ dpr: Math.min(window.devicePixelRatio || 1, 1.75), frac: 1 }, { dpr: 1.25, frac: 0.72 }, { dpr: 1, frac: 0.5 }];
+  const DPR = window.devicePixelRatio || 1;
+  // Máxima calidad primero (hasta 2,5× de nitidez); si el equipo no llega a ~40 fps baja de nivel solo
+  const LEVELS = [{ dpr: Math.min(DPR, 2.5), frac: 1 }, { dpr: Math.min(DPR, 1.75), frac: 0.85 }, { dpr: 1.25, frac: 0.62 }, { dpr: 1, frac: 0.45 }];
   let level = 0, W = 0, H = 0;
   const ctl = { stopped: false, raf: 0 };
   const U = { map: [0, 0, 0, 0], ph: 0, boost: 0, hitU: 0, hitS: 0, dpr: 1, frac: 1, px: 1, dyn: null };

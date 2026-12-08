@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 
 from .. import db, kalshi
 from ..settings import config
+from ..status import report
 from . import parlay as parlay_sel
 from .analyze import analyze
 from .valuation import Evaluation
@@ -316,6 +317,10 @@ def run_live(bundle: dict, th: dict, cals: dict, now: datetime) -> str:
                                               "new_value": "invalidated", "reason": "La oportunidad en vivo dejó de cumplir los criterios"}])
     new = [_prediction_row(e, bundle, "live") for e in keep if e.market["ticker"] not in active]
     db.insert("predictions", new)
+    # Lo que ve la app en «En vivo»: cuándo fue el último escaneo y qué se revisó (datos reales del ciclo)
+    games = len({e.market.get("matched_event_id") for e in evals if e.market.get("matched_event_id")})
+    report("live_scan", "Escáner de oportunidades en vivo", True,
+           message=f"{len(evals)} contratos en juego analizados en {games} partidos · {len(keep)} con valor real")
     return f"{len(new)} nuevas en vivo, {len(keep)} vigentes"
 
 

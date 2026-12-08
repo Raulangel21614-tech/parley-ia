@@ -84,6 +84,13 @@ export async function getPrediction(id) {
   return { ...p, updates: updates || [] };
 }
 
+/** Último escaneo en vivo del servidor (fila «live_scan» de sources_status). */
+export async function getLiveScan() {
+  if (fixtureMode) return { last_success: new Date(Date.now() - 90e3).toISOString(), message: "12 contratos en juego analizados en 3 partidos · 1 con valor real", ok: true };
+  const rows = await rest("sources_status?select=ok,last_attempt,last_success,message&source=eq.live_scan");
+  return rows?.[0] || null;
+}
+
 export async function getLive() {
   if (fixtureMode) return fixtures.live;
   const since = new Date(Date.now() - 6 * 3600 * 1000).toISOString();

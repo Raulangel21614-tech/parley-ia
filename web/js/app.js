@@ -138,11 +138,15 @@ async function boot() {
   // Mantenerse al tanto de los juegos: cada minuto, con la app a la vista, se recargan en silencio
   // (sin parpadeo ni mover el scroll) En vivo, Análisis, Historial y Estadísticas.
   // «Parlay» tiene su propio vigilante (no reinicia la escena del regalo); el detalle y Ajustes no se tocan.
+  // «En vivo» cada 30 s (para ver enseguida lo que encuentra el escáner); las demás cada minuto.
+  let tick = 0;
   setInterval(() => {
+    tick++;
     const name = (location.hash || "#/parlay").split("/")[1] || "parlay";
+    const views = tick % 2 === 0 ? ["live", "analysis", "history", "wins", "losses", "stats"] : ["live"];
     if (document.visibilityState === "visible" && !document.getElementById("lock") && !document.querySelector(".sheet")
-        && ["live", "analysis", "history", "wins", "losses", "stats"].includes(name)) route(true);
-  }, 60000);
+        && views.includes(name)) route(true);
+  }, 30000);
   // Al salir de la app se cierran las puertas; al volver se pide la contraseña y se refresca la vista.
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") { relock(); relockSettings(); music.pause(); return; }
