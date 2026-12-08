@@ -110,10 +110,11 @@ async function estadisticas_jugador({ jugador_id, liga, ultimos = 10 }) {
     if (prev) { try { take(await gamelog(liga, jugador_id, prev)); } catch { /* sin temporada anterior */ } }
   }
   rows.sort((a, b) => Date.parse(b.fecha) - Date.parse(a.fecha));
-  const last = rows.slice(0, n);
-  const id = save({
+  // Se guardan hasta 25 partidos para que los seguimientos («ahora los últimos 10») no tengan que volver a consultar
+  const all = rows.slice(0, 25), last = all.slice(0, n);
+  const id = save({ n,
     tipo: "jugador", jugador: ath.displayName || "", jugador_id, liga, equipo: ath.team?.displayName || "", foto: ath.headshot?.href || "",
-    names, labels, filas: last, fuente: "ESPN — registro de partidos (gamelog)", actualizado: new Date().toISOString(),
+    names, labels, filas: all, fuente: "ESPN — registro de partidos (gamelog)", actualizado: new Date().toISOString(),
   });
   // Resumen para la IA: promedios calculados aquí (los números que puede decir)
   const avg = {};
@@ -123,6 +124,7 @@ async function estadisticas_jugador({ jugador_id, liga, ultimos = 10 }) {
   }
   return {
     dataset_id: id, jugador: ath.displayName, equipo: ath.team?.displayName, liga, partidos_encontrados: last.length,
+    partidos_guardados_en_dataset: all.length,
     pedidos: n, aviso: last.length < n ? `Solo hay ${last.length} partidos oficiales disputados con estadísticas en ESPN` : undefined,
     estadisticas_disponibles: names.map((k, i) => ({ clave: k, etiqueta: labels[i], nombre: STAT_ES[k] || labels[i] })),
     promedios: avg,
@@ -226,7 +228,7 @@ function mostrar_grafica({ datasets: ids = [], estadistica, ultimos, umbral, tit
     : sets[0].names[sets[0].labels.findIndex((l) => l.toLowerCase() === String(estadistica).toLowerCase())] || null;
   if (!key) return { error: `Estadística no disponible: ${estadistica}`, disponibles: sets[0].names };
   const out = sets.map((s) => {
-    const filas = s.filas.slice(0, Math.max(1, Math.min(25, ultimos || s.filas.length)));
+    const filas = s.filas.slice(0, Math.max(1, Math.min(25, ultimos || s.n || s.filas.length)));
     const vals = filas.map((f) => num(f.valores[key])).filter((v) => v != null);
     const tot = vals.reduce((a, b) => a + b, 0);
     return { s, filas, resumen: { jugador: s.jugador, partidos: vals.length, total: +tot.toFixed(2), promedio: vals.length ? +(tot / vals.length).toFixed(2) : null,
