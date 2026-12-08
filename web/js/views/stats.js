@@ -12,7 +12,7 @@ export async function renderStats(el, _a, alive) {
     throw e;
   }
   if (!alive()) return;
-  el.innerHTML = head + `<div class="seg" id="kind"><button data-k="parlay_leg" class="on">Parley diario</button><button data-k="live">En vivo</button><button data-k="all">Todo</button></div><div id="body"></div>`;
+  el.innerHTML = head + `<div class="seg" id="kind"><button data-k="parlay_leg" class="on">Parlay diario</button><button data-k="live">En vivo</button><button data-k="all">Todo</button></div><div id="body"></div>`;
   const draw = (kind) => {
     const set = kind === "all" ? preds : preds.filter((p) => p.kind === kind);
     el.querySelector("#body").innerHTML = body(set, kind, metrics || []);
@@ -42,7 +42,7 @@ function body(set, kind, metrics) {
       ${kpi("ROI", signed(all.roi), "1 contrato por selección")}
       ${kpi("Yield", signed(all.yield), "misma cantidad por selección")}
       ${kpi("Cuota promedio", dec(all.avgOdds), `prob. media IA ${pct(all.avgProb, 0)}`)}
-      ${rec ? kpi("Parleys", rec.n ? `${rec.won}/${rec.n}` : "—", "ambas patas acertadas") : kpi("Beneficio", signed(all.profitContracts, 2, 1, " u."), "en unidades de 1 contrato")}
+      ${rec ? kpi("Parlays", rec.n ? `${rec.won}/${rec.n}` : "—", "ambas patas acertadas") : kpi("Beneficio", signed(all.profitContracts, 2, 1, " u."), "en unidades de 1 contrato")}
     </div>
 
     <div class="section-title">Calidad de las probabilidades</div>

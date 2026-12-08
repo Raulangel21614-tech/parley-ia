@@ -5,7 +5,7 @@ export async function renderHistory(el, tab = "wins", alive = () => true) {
   if (typeof tab !== "string" || !["wins", "losses"].includes(tab)) tab = "wins";
   const head = `<div class="page-head"><div><div class="eyebrow">Predicciones liquidadas</div><h1 class="page-title">Historial</h1></div></div>
     <div class="seg"><button data-t="wins" class="${tab === "wins" ? "on" : ""}">Aciertos</button><button data-t="losses" class="${tab === "losses" ? "on" : ""}">Pérdidas</button></div>
-    <div class="seg" id="kind"><button data-k="parlay_leg" class="on">Parley diario</button><button data-k="live">En vivo</button></div>`;
+    <div class="seg" id="kind"><button data-k="parlay_leg" class="on">Parlay diario</button><button data-k="live">En vivo</button></div>`;
   let rows;
   try { rows = await getSettled({ kinds: ["parlay_leg", "live"] }); }
   catch (e) {

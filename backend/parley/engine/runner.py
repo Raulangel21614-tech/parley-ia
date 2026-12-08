@@ -214,7 +214,7 @@ def run_parlay(evals: list[Evaluation], bundle: dict, now: datetime) -> str:
     today_et = now.astimezone(ET).date()
     target = today_et.isoformat()
     if db.select("parlays", {"target_date": f"eq.{target}", "status": "eq.published"}, limit=1):
-        return "parley de hoy ya publicado"
+        return "parlay de hoy ya publicado"
     day_end = datetime.combine(today_et + timedelta(days=1), datetime.min.time(), ET).replace(hour=6)
     pool = [e for e in evals
             if now + timedelta(minutes=80) < datetime.fromisoformat(bundle["events"][e.market["matched_event_id"]]["start_time"].replace("Z", "+00:00")) < day_end]
@@ -223,7 +223,7 @@ def run_parlay(evals: list[Evaluation], bundle: dict, now: datetime) -> str:
     if not best:
         _daily_row(target, f"{len(pool)} contratos de hoy evaluados; {greens} cumplen todos los criterios VERDES. "
                            "Se necesitan dos compatibles con valor conjunto positivo.", len(pool))
-        return f"sin parley: {greens} verdes de {len(pool)}"
+        return f"sin parlay: {greens} verdes de {len(pool)}"
     starts = [datetime.fromisoformat(bundle["events"][x.market["matched_event_id"]]["start_time"].replace("Z", "+00:00")) for x in (best.a, best.b)]
     first = min(starts)
     hours_left = (first - now).total_seconds() / 3600
@@ -258,10 +258,10 @@ def run_parlay(evals: list[Evaluation], bundle: dict, now: datetime) -> str:
                               _prediction_row(best.b, bundle, "parlay_leg", prow["id"], 1, quotes[1])])
     try:
         from ..push import send_all
-        send_all("Parley de hoy listo", f"{best.a.market['title']} + {best.b.market['title']} · cuota ilustrativa {decimal:.2f}")
+        send_all("Parlay de hoy listo", f"{best.a.market['title']} + {best.b.market['title']} · cuota ilustrativa {decimal:.2f}")
     except Exception as ex:
         log.warning("Push no enviado: %s", ex)
-    return f"PARLEY PUBLICADO (cuota {decimal:.2f})"
+    return f"PARLAY PUBLICADO (cuota {decimal:.2f})"
 
 
 NO_DRAW_LEAGUES = {"nba", "nfl", "nhl", "mlb", "ufc"}  # UFC: el empate existe pero es rarísimo (<1 %)

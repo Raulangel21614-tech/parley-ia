@@ -85,7 +85,7 @@ async function boot() {
   setInterval(refreshStatus, 60000);
   // Mantenerse al tanto de los juegos: cada minuto, con la app a la vista, se recargan en silencio
   // (sin parpadeo ni mover el scroll) En vivo, Análisis, Historial y Estadísticas.
-  // «Parley» tiene su propio vigilante (no reinicia la escena del regalo); el detalle y Ajustes no se tocan.
+  // «Parlay» tiene su propio vigilante (no reinicia la escena del regalo); el detalle y Ajustes no se tocan.
   setInterval(() => {
     const name = (location.hash || "#/parlay").split("/")[1] || "parlay";
     if (document.visibilityState === "visible" && !document.getElementById("lock") && !document.querySelector(".sheet")

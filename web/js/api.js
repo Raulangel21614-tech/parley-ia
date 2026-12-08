@@ -50,7 +50,7 @@ export async function getSourcesStatus() {
   return rest("sources_status?select=*&order=source");
 }
 
-/** Último parley no-borrador con sus dos patas. */
+/** Último parlay no-borrador con sus dos patas. */
 export async function getLatestParlay() {
   if (fixtureMode) return fixtures.latestParlay();
   const rows = await rest("parlays?select=*&order=created_at.desc&limit=1");

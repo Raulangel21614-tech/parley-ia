@@ -1,6 +1,6 @@
 // Service worker: caché del "app shell" + notificaciones push.
 // Los datos de Supabase NO se cachean: la app nunca muestra datos viejos como si fueran actuales.
-const VERSION = "v15";
+const VERSION = "v16";
 const SHELL = [
   "./", "index.html", "config.js", "manifest.webmanifest", "css/app.css",
   "js/app.js", "js/api.js", "js/util.js", "js/confetti.js", "js/whistle.js", "js/waiting.js", "js/lock.js", "js/push.js", "js/stats-math.js",
@@ -33,9 +33,9 @@ self.addEventListener("fetch", (e) => {
 self.addEventListener("push", (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data && e.data.text() }; }
-  const title = d.title || "Parley IA";
+  const title = d.title || "Parlay IA";
   e.waitUntil(self.registration.showNotification(title, {
-    body: d.body || "Tu parley de hoy está listo.",
+    body: d.body || "Tu parlay de hoy está listo.",
     icon: "icons/icon-192.png",
     badge: "icons/icon-192.png",
     tag: d.tag || "parlay",

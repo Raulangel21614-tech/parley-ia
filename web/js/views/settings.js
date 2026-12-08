@@ -8,7 +8,7 @@ function pushStatusText(support, sub) {
   if (sub) return "Activadas en este dispositivo";
   if (Notification.permission === "denied")
     return isIOS()
-      ? "Bloqueadas en el iPhone: Ajustes → Notificaciones → Parley IA → activa «Permitir notificaciones» y vuelve aquí."
+      ? "Bloqueadas en el iPhone: Ajustes → Notificaciones → Parlay IA → activa «Permitir notificaciones» y vuelve aquí."
       : "Bloqueadas en este navegador: permite las notificaciones para este sitio en sus ajustes.";
   return "Desactivadas · toca el interruptor";
 }
@@ -30,19 +30,19 @@ export async function renderSettings(el, _a, alive) {
     <div class="section-title">Notificaciones</div>
     <div class="panel">
       <div class="toggle">
-        <div><div class="t-label">Avisarme cuando el parley esté listo</div><div class="t-sub" id="push-status">${esc(pushStatusText(support, sub))}</div></div>
+        <div><div class="t-label">Avisarme cuando el parlay esté listo</div><div class="t-sub" id="push-status">${esc(pushStatusText(support, sub))}</div></div>
         <label class="switch"><input type="checkbox" id="push" ${sub ? "checked" : ""} ${support.ok ? "" : "disabled"}><i></i></label>
       </div>
-      <p class="faint" style="font-size:12px;margin-bottom:0">En iPhone las notificaciones web usan el sonido estándar del sistema: iOS no permite elegir un sonido personalizado ni activar la vibración desde una app web. Al tocar la notificación se abre “Parley de hoy”.</p>
+      <p class="faint" style="font-size:12px;margin-bottom:0">En iPhone las notificaciones web usan el sonido estándar del sistema: iOS no permite elegir un sonido personalizado ni activar la vibración desde una app web. Al tocar la notificación se abre “Parlay de hoy”.</p>
     </div>
 
     <div class="section-title">Apariencia</div>
     <div class="panel">
       <div class="toggle"><div><div class="t-label">Modo oscuro</div></div>
         <label class="switch"><input type="checkbox" id="dark" ${document.documentElement.dataset.theme !== "light" ? "checked" : ""}><i></i></label></div>
-      <div class="toggle"><div><div class="t-label">Volver a mostrar la caja de regalo</div><div class="t-sub">La animación aparece una sola vez por parley nuevo</div></div>
+      <div class="toggle"><div><div class="t-label">Volver a mostrar la caja de regalo</div><div class="t-sub">La animación aparece una sola vez por parlay nuevo</div></div>
         <button class="btn" id="reset-gift" style="padding:8px 12px">Restablecer</button></div>
-      <div class="toggle"><div><div class="t-label">Silbato al abrir el parley</div><div class="t-sub">Suena dentro de la app (respeta el modo silencio) · <a href="#" id="whistle-test" style="color:var(--accent)">Probar</a></div></div>
+      <div class="toggle"><div><div class="t-label">Silbato al abrir el parlay</div><div class="t-sub">Suena dentro de la app (respeta el modo silencio) · <a href="#" id="whistle-test" style="color:var(--accent)">Probar</a></div></div>
         <label class="switch"><input type="checkbox" id="whistle" ${whistleEnabled() ? "checked" : ""}><i></i></label></div>
       <div class="toggle"><div><div class="t-label">Ver demo de la caja de regalo</div><div class="t-sub">Datos ficticios con franja roja; no se guarda nada</div></div>
         <a class="btn" href="./?fixture=1#/parlay" style="padding:8px 12px;text-decoration:none">Ver demo</a></div>

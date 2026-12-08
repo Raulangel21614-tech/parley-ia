@@ -50,7 +50,7 @@ export function groupBy(preds, key) {
   return [...m.entries()].map(([k, v]) => ({ key: k, ...summarize(v) })).filter((r) => r.n).sort((a, b) => b.n - a.n);
 }
 
-/** Récord de parleys: ganado si ambas patas aciertan; perdido si alguna falla. */
+/** Récord de parlays: ganado si ambas patas aciertan; perdido si alguna falla. */
 export function parlayRecord(legs) {
   const by = new Map();
   legs.forEach((p) => { if (!p.parlay_id) return; if (!by.has(p.parlay_id)) by.set(p.parlay_id, []); by.get(p.parlay_id).push(p); });

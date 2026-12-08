@@ -161,7 +161,7 @@ def test_no_parlay_row_is_single_and_updated(fake, monkeypatch):
     store, _ = fake
     bundle, evals = _bundle_and_evals(light="yellow")
     msg = runner.run_parlay(evals, bundle, NOW)
-    assert msg.startswith("sin parley")
+    assert msg.startswith("sin parlay")
     runner.run_parlay(evals, bundle, NOW + timedelta(minutes=15))
     rows = store.data["parlays"]
     assert len(rows) == 1 and rows[0]["status"] == "no_parlay" and "0 cumplen" in rows[0]["message"]
@@ -177,15 +177,15 @@ def test_parlay_published_with_verified_book(fake, monkeypatch):
     import parley.push as push
     monkeypatch.setattr(push, "send_all", lambda title, body, **k: sent.append((title, body)) or {"sent": 1})
     msg = runner.run_parlay(evals, bundle, NOW)
-    assert msg.startswith("PARLEY PUBLICADO"), msg
+    assert msg.startswith("PARLAY PUBLICADO"), msg
     [p] = store.data["parlays"]
     assert p["status"] == "published" and p["combined_decimal"] == pytest.approx(1 / 0.705 ** 2, abs=1e-3)
     assert p["joint_method"] == "independent_different_events"
     legs = sorted((x for x in store.data["predictions"] if x["parlay_id"] == p["id"]), key=lambda x: x["leg_index"])
     assert [x["leg_index"] for x in legs] == [0, 1]
     assert legs[0]["price_ask"] == 0.705 and legs[0]["subject_name"] == "Equipo H1" and legs[0]["opponent"] == "Equipo A1"
-    assert sent and "Parley de hoy" in sent[0][0]
-    assert runner.run_parlay(evals, bundle, NOW + timedelta(minutes=15)) == "parley de hoy ya publicado"
+    assert sent and "Parlay de hoy" in sent[0][0]
+    assert runner.run_parlay(evals, bundle, NOW + timedelta(minutes=15)) == "parlay de hoy ya publicado"
 
 
 def test_parlay_not_published_if_book_lost_value(fake, monkeypatch):

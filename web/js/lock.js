@@ -106,7 +106,7 @@ export function ensureUnlocked() {
     <div class="door door-r">${leaf}</div>
     <div class="lock-ui">
       <img class="lock-logo" src="icons/icon.svg" alt="" width="58" height="58">
-      <div class="lock-title">Parley IA</div>
+      <div class="lock-title">Parlay IA</div>
       <div class="lock-sub" aria-live="polite">Introduce la contraseña</div>
       <div class="pin">${'<span class="pin-box"></span>'.repeat(4)}</div>
       <div class="pad">

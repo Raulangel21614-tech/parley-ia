@@ -198,7 +198,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; font-varian
 .tbl th { color: var(--text-3); font-weight: 600; font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; }
 .scroll-x { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 
-/* ============ Parley ============ */
+/* ============ Parlay ============ */
 .odds-hero {
   position: relative; overflow: hidden;
   display: flex; align-items: center; justify-content: space-between; gap: 14px;
@@ -435,9 +435,9 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; font-varian
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
 
-/* ---------- Escena del parley: regalo con candado + 5 deportistas corriendo ---------- */
+/* ---------- Escena del parlay: regalo con candado + 5 deportistas corriendo ---------- */
 /* Pantalla completa: sin cuadro; el fondo de TODA la pantalla es negro con rojo difuminado
-   (verde difuminado cuando el parley está listo). */
+   (verde difuminado cuando el parlay está listo). */
 .arena { position: relative; margin: -6px -16px 0; display: flex; align-items: center; justify-content: center;
   min-height: calc(100dvh - 250px - var(--safe-top) - var(--safe-bottom)); }
 .arena-svg { display: block; width: 100%; height: auto; max-height: calc(100dvh - 240px - var(--safe-top) - var(--safe-bottom)); }
@@ -451,7 +451,7 @@ body:has(.arena) .topbar, body:has(.arena) .tabbar { background: rgba(0, 0, 0, .
 .arena.ready { cursor: pointer; }
 .gift-floor { fill: #000; opacity: .45; }
 
-/* «Parley de hoy» dentro de la escena: letras en ola; la que se cae vuelve con un destello */
+/* «Parlay de hoy» dentro de la escena: letras en ola; la que se cae vuelve con un destello */
 body:has(.arena) .page-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .arena { --glow: #ff5a66; } .arena.ready { --glow: #5cf09a; }
 .arena .ttl { filter: drop-shadow(0 2px 6px rgba(0,0,0,.6)); }
@@ -479,6 +479,33 @@ body:has(.arena) .page-title { position: absolute; width: 1px; height: 1px; over
 .arena .runner.climb .elbow-b { animation: none !important; transform: rotate(-10deg) !important; }
 .arena .runner.reach .arm-f { animation: none !important; transform: rotate(-150deg) !important; }
 .arena .runner.reach .elbow-f { animation: none !important; transform: rotate(-5deg) !important; }
+.arena .finger { display: none; }
+.arena .head { transform-box: fill-box; transform-origin: 50% 85%; }
+/* Dice que no: antebrazo arriba con el dedo, moviéndolo de lado a lado, y la cabeza también */
+.arena .runner.wag .arm-f { animation: none !important; transform: rotate(-58deg) !important; }
+.arena .runner.wag .elbow-f { animation: wag .32s ease-in-out infinite !important; }
+.arena .runner.wag .finger { display: inline; }
+.arena .runner.wag .head { animation: head-no .64s ease-in-out infinite; }
+@keyframes wag { 0%, 100% { transform: rotate(-62deg); } 50% { transform: rotate(-104deg); } }
+@keyframes head-no { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-9deg); } 75% { transform: rotate(9deg); } }
+/* Empujón: los dos brazos al frente */
+.arena .runner.push .arm-f, .arena .runner.push .arm-b { animation: none !important; transform: rotate(-88deg) !important; }
+.arena .runner.push .elbow-f, .arena .runner.push .elbow-b { animation: none !important; transform: rotate(-4deg) !important; }
+/* Riéndose: manos a la barriga y sacudidas rápidas */
+.arena .runner.laugh .bob { animation: laugh .2s ease-in-out infinite !important; }
+.arena .runner.laugh .arm-f, .arena .runner.laugh .arm-b { animation: none !important; transform: rotate(-24deg) !important; }
+.arena .runner.laugh .elbow-f, .arena .runner.laugh .elbow-b { animation: none !important; transform: rotate(-105deg) !important; }
+.arena .runner.laugh .head { animation: laugh-head .4s ease-in-out infinite; }
+@keyframes laugh { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2.2px); } }
+@keyframes laugh-head { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(-14deg); } }
+/* Agotado: manos en las rodillas y jadeando */
+.arena .runner.tired .bob { animation: pant .34s ease-in-out infinite !important; }
+.arena .runner.tired .arm-f, .arena .runner.tired .arm-b { animation: none !important; transform: rotate(-30deg) !important; }
+.arena .runner.tired .elbow-f, .arena .runner.tired .elbow-b { animation: none !important; transform: rotate(-8deg) !important; }
+@keyframes pant { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(1.8px); } }
+/* La tapa se levanta por el lado del que mira */
+.arena.lid-lift-l .gift-lid2 { transform-origin: 100% 100%; transform: translateY(-3px) rotate(-26deg); }
+.arena.lid-lift-r .gift-lid2 { transform-origin: 0% 100%; transform: translateY(-3px) rotate(26deg); }
 @keyframes climb-thigh { 0%, 100% { transform: rotate(-75deg); } 50% { transform: rotate(-8deg); } }
 @keyframes climb-knee { 0%, 100% { transform: rotate(100deg); } 50% { transform: rotate(14deg); } }
 .arena-btn { display: block; width: 100%; padding: 0; margin: 0; border: 0; background: none; color: inherit; font: inherit; text-align: inherit; -webkit-tap-highlight-color: transparent; }
@@ -502,7 +529,7 @@ body:has(.arena) .page-title { position: absolute; width: 1px; height: 1px; over
 @keyframes lock-glow { 0%, 100% { filter: drop-shadow(0 0 5px rgba(52,210,123,.7)); } 50% { filter: drop-shadow(0 0 14px rgba(120,255,170,1)); } }
 @keyframes gift-hop { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-5px) scale(1.02); } }
 @keyframes spark { 0%, 100% { transform: scale(.2) rotate(0); opacity: 0; } 50% { transform: scale(1.15) rotate(45deg); opacity: 1; } }
-/* Abrir el regalo (parley listo) */
+/* Abrir el regalo (parlay listo) */
 .arena.opening .gift-lid2 { transform-origin: 50% 100%; animation: lid-off .7s ease-in forwards; }
 .arena.opening .lock { animation: lock-drop .6s ease-in forwards; }
 @keyframes lid-off { to { transform: translate(40px, -160px) rotate(35deg); opacity: 0; } }

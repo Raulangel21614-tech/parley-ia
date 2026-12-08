@@ -17,7 +17,7 @@ const radarIcon = `<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill=
 function header(parlay) {
   const date = parlay?.target_date ? new Date(parlay.target_date + "T12:00:00").toLocaleDateString("es", { weekday: "long", day: "numeric", month: "long" }) : new Date().toLocaleDateString("es", { weekday: "long", day: "numeric", month: "long" });
   return `<div class="page-head">
-    <div><div class="eyebrow">${esc(date)}</div><h1 class="page-title">Parley de hoy</h1></div>
+    <div><div class="eyebrow">${esc(date)}</div><h1 class="page-title">Parlay de hoy</h1></div>
     <div class="page-meta">${parlay ? `Análisis ${esc(ago(parlay.analyzed_at))}` : ""}</div>
   </div>`;
 }
@@ -53,9 +53,9 @@ export async function renderParlay(el, _arg, alive) {
     watchForParlay(el, alive, parlay.id + parlay.status);
     return;
   }
-  // Integridad: un parley publicado debe tener exactamente dos patas.
+  // Integridad: un parlay publicado debe tener exactamente dos patas.
   if (legs.length !== 2) {
-    el.innerHTML = header(parlay) + `<div class="notice err">El último parley tiene ${legs.length} selección(es) registradas en lugar de 2. No se muestra hasta que el servidor lo corrija.</div>` + emptyState(NO_VALID_TITLE, scanning, radarIcon);
+    el.innerHTML = header(parlay) + `<div class="notice err">El último parlay tiene ${legs.length} selección(es) registradas en lugar de 2. No se muestra hasta que el servidor lo corrija.</div>` + emptyState(NO_VALID_TITLE, scanning, radarIcon);
     return;
   }
 
@@ -68,7 +68,7 @@ export async function renderParlay(el, _arg, alive) {
   }
 }
 
-// Con la app abierta en espera: cada minuto mira si ya hay parley y, si lo hay, pasa al regalo verde
+// Con la app abierta en espera: cada minuto mira si ya hay parlay y, si lo hay, pasa al regalo verde
 // sin recargar. Se para solo al cambiar de pestaña o cuando deja de verse el candado.
 function watchForParlay(el, alive, prevKey) {
   if (isFixtureMode()) return;
@@ -93,7 +93,7 @@ function watchForParlay(el, alive, prevKey) {
 // ---------------- Caja de regalo ----------------
 function renderGift(el, parlay, legs) {
   // Mismo escenario que la espera, pero con el candado verde abierto y destellos
-  el.innerHTML = header(parlay) + `<button class="arena-btn" id="gift" aria-label="Abrir el parley de hoy">${giftArena("ready")}</button>`;
+  el.innerHTML = header(parlay) + `<button class="arena-btn" id="gift" aria-label="Abrir el parlay de hoy">${giftArena("ready")}</button>`;
   startArena(el);
   const gift = el.querySelector("#gift");
   const arena = gift.querySelector(".arena");
@@ -149,7 +149,7 @@ function renderCards(el, parlay, legs, animate) {
   const invalid = parlay.status === "invalidated";
   const native = parlay.native_combo_ticker;
   el.innerHTML = header(parlay) + `
-    ${invalid ? `<div class="notice err">Este parley fue invalidado después de publicarse (${esc(parlay.message || "nueva información")}). Se conserva tal como se publicó para evaluar resultados con honestidad.</div>` : ""}
+    ${invalid ? `<div class="notice err">Este parlay fue invalidado después de publicarse (${esc(parlay.message || "nueva información")}). Se conserva tal como se publicó para evaluar resultados con honestidad.</div>` : ""}
     <div class="odds-hero ${animate ? "reveal-odds" : ""}">
       <div>
         <div class="label">Cuota decimal combinada estimada</div>
@@ -167,7 +167,7 @@ function renderCards(el, parlay, legs, animate) {
     <button class="btn btn-block" id="why" style="margin-top:10px">¿Por qué estas selecciones?</button>
     <div class="btn-row">
       <button class="btn btn-primary" id="calc">Calculadora</button>
-      <button class="btn" id="copy">Copiar parley</button>
+      <button class="btn" id="copy">Copiar parlay</button>
     </div>
     <div class="parlay-meta">
       <span>Analizado: ${esc(fmtDateTime(parlay.analyzed_at))}</span>
@@ -184,7 +184,7 @@ function renderCards(el, parlay, legs, animate) {
   el.querySelector("#calc").addEventListener("click", () => openCalculator(parlay, legs));
   el.querySelector("#copy").addEventListener("click", async () => {
     const ok = await copyText(parlayText(parlay, legs));
-    toast(ok ? "Parley copiado" : "No se pudo copiar");
+    toast(ok ? "Parlay copiado" : "No se pudo copiar");
   });
 }
 
@@ -215,7 +215,7 @@ function openKalshiSteps(legs) {
 
 // ---------------- Texto para copiar ----------------
 export function parlayText(parlay, legs) {
-  const lines = [`PARLEY IA — ${parlay.target_date}${isFixtureMode() ? " [DATOS DE PRUEBA, NO REALES]" : ""}`, ""];
+  const lines = [`PARLAY IA — ${parlay.target_date}${isFixtureMode() ? " [DATOS DE PRUEBA, NO REALES]" : ""}`, ""];
   legs.forEach((p, i) => {
     lines.push(
       `${i + 1}) ${sportOf(p.sport).name} · ${p.competition}`,

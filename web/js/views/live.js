@@ -2,8 +2,8 @@ import { getLive, NotConfigured } from "../api.js";
 import { esc, pct, cents, signed, fmtTime, ago, lightBadge, sportOf, emptyState, STATUS_TXT, selectionTitle, avatar, wireImageFallbacks } from "../util.js";
 
 export async function renderLive(el, _a, alive) {
-  const head = `<div class="page-head"><div><div class="eyebrow">Independientes del parley</div><h1 class="page-title">Oportunidades en vivo</h1></div></div>
-    <div class="notice info">Cada oportunidad en vivo es una recomendación individual. No forma parte del parley oficial. El servidor las recalcula cada ~5 min y la app se refresca sola cada minuto; no es tiempo real segundo a segundo.</div>`;
+  const head = `<div class="page-head"><div><div class="eyebrow">Independientes del parlay</div><h1 class="page-title">Oportunidades en vivo</h1></div></div>
+    <div class="notice info">Cada oportunidad en vivo es una recomendación individual. No forma parte del parlay oficial. El servidor las recalcula cada ~5 min y la app se refresca sola cada minuto; no es tiempo real segundo a segundo.</div>`;
   let rows;
   try { rows = await getLive(); }
   catch (e) {
