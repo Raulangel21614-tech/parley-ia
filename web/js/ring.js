@@ -56,6 +56,7 @@ attribute float a_s;  // 0..1 a lo largo del filamento
 ${HEAD}
 uniform vec2 u_tor;   // R, r
 uniform float u_inner;
+uniform float u_dens; // compensa nº de filamentos y nitidez de pantalla: misma luz total, más detalle
 varying float v_s, v_seed, v_a, v_d, v_hb;
 varying vec3 v_col;
 void main() {
@@ -75,7 +76,7 @@ void main() {
   float facing = dot(n, vec3(0.0, u_cam.y, -u_cam.x));
   float ends = pow(sin(3.14159 * a_s), 0.6);
   float base = 0.22 + fract(seed * 3.31) * 0.34;   // más filamentos: cada uno un poco más tenue
-  v_a = base * ends * (0.38 + 0.62 * smoothstep(-0.35, 0.7, facing)) * (1.0 + 0.8 * u_boost);
+  v_a = u_dens * base * ends * (0.38 + 0.62 * smoothstep(-0.35, 0.7, facing)) * (1.0 + 0.8 * u_boost);
   // v2: la pared interior del tubo más tenue, para que el agujero y su círculo interior se lean bien
   v_a *= mix(1.0, 0.3, u_inner * smoothstep(-0.45, -0.85, cv));
   float hue = fract(seed * 5.77);
@@ -215,7 +216,8 @@ void main() {
 // ---------- geometría (fija: misma semilla en cada pintado)
 let seed = 23;
 const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
-const N_FIL = 680, SEG = 40, N_CORONA = 90, N_PART = 150;
+// Máximo detalle: más filamentos y curvas más suaves (la luz total se compensa con u_dens)
+const N_FIL = 1000, SEG = 56, N_CORONA = 120, N_PART = 220;
 
 function buildGeometry(G) {
   seed = 23;
@@ -243,7 +245,7 @@ function buildGeometry(G) {
   for (let i = 0; i < N_PART; i++) {
     pts[o++] = rnd() * Math.PI * 2; pts[o++] = rnd() * Math.PI * 2; pts[o++] = 0.25 + rnd() * 0.5; pts[o++] = rnd(); pts[o++] = 1;
   }
-  const ORB_N = 160, loops = [[G.R + G.r + 0.26, 0, 0], [G.R, G.r + 0.05, 1]];
+  const ORB_N = 320, loops = [[G.R + G.r + 0.26, 0, 0], [G.R, G.r + 0.05, 1]];
   if (G.v2) loops.push([G.R - G.r + 0.015, 0, 2], [G.R - G.r + 0.04, 0.02, 2]);
   const orb = new Float32Array(loops.length * ORB_N * 2 * 4);
   o = 0;
@@ -354,6 +356,7 @@ function makeLayer(canvas, side, G) {
     if (l.u_gain) gl.uniform1f(l.u_gain, side > 0 ? 0.95 : 0.6);
     if (l.u_out) gl.uniform1f(l.u_out, side > 0 ? 0.35 : 0.12);   // casi aditivo: la luz se suma
     if (l.u_dpr) gl.uniform1f(l.u_dpr, U.dpr);
+    if (l.u_dens) gl.uniform1f(l.u_dens, U.dens);
   };
   return {
     gl,
@@ -409,17 +412,20 @@ export function mountRing(arena, reduceMotion, G = RING, extra = null) {
   if (!back || !front) { back?.destroy(); front?.destroy(); arena.classList.add("no-gl"); return null; }
   // calidad: nivel 0 nítido; si los fotogramas van lentos se baja resolución y nº de filamentos
   const DPR = window.devicePixelRatio || 1;
-  // Máxima calidad primero (hasta 2,5× de nitidez); si el equipo no llega a ~40 fps baja de nivel solo
-  const LEVELS = [{ dpr: Math.min(DPR, 2.5), frac: 1 }, { dpr: Math.min(DPR, 1.75), frac: 0.85 }, { dpr: 1.25, frac: 0.62 }, { dpr: 1, frac: 0.45 }];
+  // Máxima calidad primero (resolución nativa de la pantalla, hasta 3×); si el equipo no llega a ~40 fps baja de nivel solo
+  const LEVELS = [{ dpr: Math.min(DPR, 3), frac: 1 }, { dpr: Math.min(DPR, 2.25), frac: 0.85 }, { dpr: Math.min(DPR, 1.75), frac: 0.7 },
+                  { dpr: 1.25, frac: 0.55 }, { dpr: 1, frac: 0.42 }];
   let level = 0, W = 0, H = 0;
   const ctl = { stopped: false, raf: 0 };
-  const U = { map: [0, 0, 0, 0], ph: 0, boost: 0, hitU: 0, hitS: 0, dpr: 1, frac: 1, px: 1, dyn: null };
+  const U = { map: [0, 0, 0, 0], ph: 0, boost: 0, hitU: 0, hitS: 0, dpr: 1, frac: 1, px: 1, dens: 1, dyn: null };
   const resize = () => {
     const r = arena.getBoundingClientRect();
     W = r.width; H = r.height;
     if (!W || !H) return;
     const q = LEVELS[level];
     U.dpr = q.dpr; U.frac = q.frac;
+    // Referencia aprobada: 680 filamentos a 2× → con más líneas (y más finas en pantallas 3×) cada una brilla en proporción
+    U.dens = Math.min(1.6, (680 / Math.max(1, Math.round(N_FIL * q.frac))) * (q.dpr / 2));
     for (const c of [cb, cf]) { c.width = Math.round(W * q.dpr); c.height = Math.round(H * q.dpr); }
     // igual que preserveAspectRatio="xMidYMid meet" del SVG
     const s = Math.min(W / VB.w, H / VB.h), ox = (W - VB.w * s) / 2, oy = (H - VB.h * s) / 2;

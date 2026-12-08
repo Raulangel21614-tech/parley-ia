@@ -702,7 +702,7 @@ export function giftArena(state = "locked", sports = []) {
     </svg>
     ${RING_BACK}
     <svg viewBox="0 56 340 552" preserveAspectRatio="xMidYMid meet" class="arena-svg">
-      ${v2 ? futureTitle(TITLE, 170, TITLE_Y - 2, 26) : `<g class="ttl"><text class="ttl-full" x="170" y="${TITLE_Y}" text-anchor="middle">${TITLE}</text></g>`}
+      ${v2 ? futureTitle(TITLE, 170, TITLE_Y - 4, 21) : `<g class="ttl"><text class="ttl-full" x="170" y="${TITLE_Y}" text-anchor="middle">${TITLE}</text></g>`}
       ${back.map(runnerSvg).join("")}
       ${halo}
       ${gift}
