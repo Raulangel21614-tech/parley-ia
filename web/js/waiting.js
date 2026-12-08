@@ -161,8 +161,8 @@ const DEFS = `<defs>
   <linearGradient id="boxg" x1="0" x2="1"><stop offset="0" stop-color="#1f2a52"/><stop offset=".5" stop-color="#33447e"/><stop offset="1" stop-color="#1a2346"/></linearGradient>
   <linearGradient id="lidg" x1="0" x2="1"><stop offset="0" stop-color="#2a3870"/><stop offset=".5" stop-color="#4357a0"/><stop offset="1" stop-color="#25315f"/></linearGradient>
   <pattern id="stripes" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="14" fill="#fff" opacity=".05"/></pattern>
-  <linearGradient id="turf" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#2f8a3a"/><stop offset=".35" stop-color="#27793a"/><stop offset="1" stop-color="#1a5a28"/></linearGradient>
-  <linearGradient id="turf-fade" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".25"/><stop offset=".15" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".2"/></linearGradient>
+  <linearGradient id="turf" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="292" y2="760"><stop offset="0" stop-color="#2f8a3a"/><stop offset=".35" stop-color="#27793a"/><stop offset="1" stop-color="#1d6a2e"/></linearGradient>
+  <linearGradient id="turf-fade" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="292" y2="552"><stop offset="0" stop-color="#000" stop-opacity=".25"/><stop offset=".15" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".2"/></linearGradient>
   <linearGradient id="boxg2" x1="0" x2="1"><stop offset="0" stop-color="#132a63"/><stop offset=".38" stop-color="#2b52b5"/><stop offset=".72" stop-color="#1e3d8c"/><stop offset="1" stop-color="#0f2152"/></linearGradient>
   <linearGradient id="lidg2" x1="0" x2="1"><stop offset="0" stop-color="#1b3777"/><stop offset=".4" stop-color="#3a64cc"/><stop offset=".75" stop-color="#2a4ea6"/><stop offset="1" stop-color="#162d66"/></linearGradient>
   <linearGradient id="lidshadow" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".4"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>
@@ -171,8 +171,7 @@ const DEFS = `<defs>
   <radialGradient id="bowg" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#fff0a0"/><stop offset=".45" stop-color="#ffcf33"/><stop offset="1" stop-color="#d99600"/></radialGradient>
   <radialGradient id="knotg" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#ffe680"/><stop offset=".6" stop-color="#f0b400"/><stop offset="1" stop-color="#b57a00"/></radialGradient>
   <pattern id="giftdots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="5" cy="5" r="1.7" fill="#ffd54a" opacity=".55"/><path d="M16 12.5l.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9z" fill="#ffe27a" opacity=".6"/></pattern>  <clipPath id="ladder-clip" clipPathUnits="userSpaceOnUse"><rect x="-200" y="0" width="740" height="240"/></clipPath>
-  <linearGradient id="skyg" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="112" y2="206"><stop offset="0" stop-color="#071433"/><stop offset=".45" stop-color="#16367a"/><stop offset=".8" stop-color="#3c64b0"/><stop offset="1" stop-color="#e59a5c"/></linearGradient>
-  <linearGradient id="skytop" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="112" y2="150"><stop offset="0" stop-color="#000" stop-opacity=".85"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>
+  <linearGradient id="skyg" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="-160" y2="206"><stop offset="0" stop-color="#030817"/><stop offset=".45" stop-color="#0a1b45"/><stop offset=".74" stop-color="#16367a"/><stop offset=".9" stop-color="#3c64b0"/><stop offset="1" stop-color="#e59a5c"/></linearGradient>
   <pattern id="crowd-a" width="28" height="13" patternUnits="userSpaceOnUse"><rect width="28" height="13" fill="#18202f"/><rect x="1" y="7" width="5.4" height="6" rx="2.2" fill="#c8102e"/><circle cx="3.7" cy="5.3" r="2" fill="#e2b48c"/><rect x="8" y="8" width="5.4" height="5" rx="2.2" fill="#1e62d0"/><circle cx="10.7" cy="6.3" r="2" fill="#8d5a3b"/><rect x="15" y="7" width="5.4" height="6" rx="2.2" fill="#f2c230"/><circle cx="17.7" cy="5.3" r="2" fill="#c68e64"/><rect x="22" y="8" width="5.4" height="5" rx="2.2" fill="#eeeeee"/><circle cx="24.7" cy="6.3" r="2" fill="#5e3b26"/><rect y="12.2" width="28" height=".8" fill="#3b4459"/></pattern>
   <pattern id="crowd-b" width="28" height="13" patternUnits="userSpaceOnUse"><rect width="28" height="13" fill="#18202f"/><rect x="1" y="8" width="5.4" height="5" rx="2.2" fill="#2e9b46"/><circle cx="3.7" cy="6.3" r="2" fill="#8d5a3b"/><rect x="8" y="7" width="5.4" height="6" rx="2.2" fill="#eeeeee"/><circle cx="10.7" cy="5.3" r="2" fill="#e2b48c"/><rect x="15" y="8" width="5.4" height="5" rx="2.2" fill="#c8102e"/><circle cx="17.7" cy="6.3" r="2" fill="#5e3b26"/><rect x="22" y="7" width="5.4" height="6" rx="2.2" fill="#1e62d0"/><circle cx="24.7" cy="5.3" r="2" fill="#c68e64"/><rect y="12.2" width="28" height=".8" fill="#3b4459"/></pattern>
   <radialGradient id="floodglow"><stop offset="0" stop-color="#fffbe6" stop-opacity=".95"/><stop offset=".25" stop-color="#fff3c4" stop-opacity=".45"/><stop offset="1" stop-color="#fff3c4" stop-opacity="0"/></radialGradient>
@@ -544,7 +543,7 @@ const STADIUM = (() => {
   for (let i = 0; i < 18; i++) flashes += `<circle class="flash" cx="${(-150 + rnd() * 640).toFixed(1)}" cy="${(208 + rnd() * 72).toFixed(1)}" r="1.3" style="--d:${(rnd() * 6).toFixed(2)}s"/>`;
   // estrellas tenues arriba
   let stars = "";
-  for (let i = 0; i < 26; i++) stars += `<circle cx="${(-150 + rnd() * 640).toFixed(1)}" cy="${(116 + rnd() * 50).toFixed(1)}" r="${(0.4 + rnd() * 0.6).toFixed(2)}" fill="#fff" opacity="${(0.3 + rnd() * 0.5).toFixed(2)}"/>`;
+  for (let i = 0; i < 70; i++) stars += `<circle cx="${(-150 + rnd() * 640).toFixed(1)}" cy="${(-260 + rnd() * 420).toFixed(1)}" r="${(0.4 + rnd() * 0.6).toFixed(2)}" fill="#fff" opacity="${(0.3 + rnd() * 0.5).toFixed(2)}"/>`;
   // vallas LED: el texto corre en bucle
   let led = "";
   for (let x = -300; x < 760; x += 90) led += `<text x="${x}" y="290.2" font-size="8" font-weight="900" letter-spacing="1">PARLAY IA ★</text>`;
@@ -557,12 +556,10 @@ const STADIUM = (() => {
       <circle class="flood" cx="${x + dir * 3}" cy="135" r="30" fill="url(#floodglow)"/>
     </g>`;
   return `<g class="stadium" aria-hidden="true">
-    <rect x="-320" y="-400" width="980" height="612" fill="#071433"/>
-    <rect x="-320" y="112" width="980" height="100" fill="url(#skyg)"/>
+    <rect x="-320" y="-700" width="980" height="912" fill="url(#skyg)"/>
     ${stars}
-    <g fill="#fff" opacity=".07"><ellipse cx="60" cy="176" rx="46" ry="5"/><ellipse cx="250" cy="168" rx="60" ry="6"/><ellipse cx="300" cy="186" rx="34" ry="4"/></g>
-    <rect class="sky-tint" x="-320" y="-400" width="980" height="612"/>
-    <rect x="-320" y="112" width="980" height="40" fill="url(#skytop)"/>
+    <g fill="#fff" opacity=".07"><ellipse cx="60" cy="176" rx="46" ry="5"/><ellipse cx="250" cy="168" rx="60" ry="6"/><ellipse cx="300" cy="186" rx="34" ry="4"/><ellipse cx="120" cy="96" rx="52" ry="5"/><ellipse cx="-10" cy="60" rx="40" ry="4"/><ellipse cx="290" cy="40" rx="48" ry="5"/></g>
+    <circle cx="292" cy="104" r="8" fill="#f6f1dc" opacity=".9"/><circle cx="295.5" cy="101.5" r="7" fill="#0d2152" opacity=".55"/>
     <!-- techo de la tribuna con lucecitas debajo -->
     <path d="M-320 198Q170 186 660 198V207H-320Z" fill="#1c2230"/>
     <path d="M-320 205Q170 193 660 205" stroke="#7a8499" stroke-width="1" fill="none"/>
@@ -589,7 +586,7 @@ const STADIUM = (() => {
 
 // ---------- césped: franjas de corte en perspectiva, borde con briznas y matas sueltas
 const GRASS = (() => {
-  const bands = [[292, 304], [304, 318], [318, 336], [336, 358], [358, 386], [386, 420], [420, 462], [462, 510], [510, 552]];
+  const bands = [[292, 304], [304, 318], [318, 336], [336, 358], [358, 386], [386, 420], [420, 462], [462, 510], [510, 562], [562, 620], [620, 685], [685, 760], [760, 845], [845, 940], [940, 1100]];
   let s = 7;
   const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280); // pseudoaleatorio fijo: igual en cada pintado
   let blades = "";
@@ -598,16 +595,16 @@ const GRASS = (() => {
     blades += `M${x.toFixed(1)} 298L${(x + 1.6 + lean).toFixed(1)} ${(298 - h).toFixed(1)}L${(x + 3.2).toFixed(1)} 298Z`;
   }
   let tufts = "";
-  for (let i = 0; i < 46; i++) {
-    const y = 310 + rnd() * 225, x = -20 + rnd() * 380, k = 0.6 + (y - 300) / 180;
+  for (let i = 0; i < 110; i++) {
+    const y = 310 + rnd() * 560, x = -60 + rnd() * 460, k = Math.min(0.6 + (y - 300) / 180, 3.2);
     tufts += `M${x.toFixed(1)} ${y.toFixed(1)}l${(-2.4 * k).toFixed(1)} ${(-5 * k).toFixed(1)}M${x.toFixed(1)} ${y.toFixed(1)}l${(0.4 * k).toFixed(1)} ${(-6.5 * k).toFixed(1)}M${x.toFixed(1)} ${y.toFixed(1)}l${(2.8 * k).toFixed(1)} ${(-4.6 * k).toFixed(1)}`;
   }
   return `<g class="grass" aria-hidden="true">
-    <rect x="-60" y="292" width="460" height="260" fill="url(#turf)"/>
-    ${bands.map(([a, b], i) => i % 2 ? `<rect x="-60" y="${a}" width="460" height="${b - a}" fill="#fff" opacity=".045"/>` : "").join("")}
+    <rect x="-320" y="292" width="980" height="808" fill="url(#turf)"/>
+    ${bands.map(([a, b], i) => i % 2 ? `<rect x="-320" y="${a}" width="980" height="${b - a}" fill="#fff" opacity=".045"/>` : "").join("")}
     <path d="${blades}" fill="#3a9a45"/>
     <path d="${tufts}" stroke="#56b85f" stroke-width="1.1" stroke-linecap="round" fill="none" opacity=".75"/>
-    <rect x="-60" y="292" width="460" height="260" fill="url(#turf-fade)"/>
+    <rect x="-320" y="292" width="980" height="260" fill="url(#turf-fade)"/>
   </g>`;
 })();
 
@@ -616,7 +613,7 @@ export function giftArena(state = "locked") {
   const back = RUNNERS.filter((r) => r.lane < 356), front = RUNNERS.filter((r) => r.lane >= 356).sort((a, b) => a.lane - b.lane);
   const label = state === "ready" ? "Parlay listo: toca el regalo para abrirlo" : "La IA sigue analizando: el regalo se abrirá cuando haya un parlay";
   return `<div class="arena ${state}" role="img" aria-label="${label}">
-    <svg viewBox="0 112 340 428" class="arena-svg">${DEFS}
+    <svg viewBox="0 56 340 552" preserveAspectRatio="xMidYMid meet" class="arena-svg">${DEFS}
       ${STADIUM}
       ${GRASS}
       <g class="ttl"><text class="ttl-full" x="170" y="${TITLE_Y}" text-anchor="middle">${TITLE}</text></g>
