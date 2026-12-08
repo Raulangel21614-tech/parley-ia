@@ -94,12 +94,12 @@ const RUNNERS = [
 
 function runnerSvg(r) {
   const t = TONES[r.tone];
-  return `<g transform="translate(0 ${r.lane})"><g class="mover mv-${r.id}"><g class="facer fc-${r.id}"><g transform="scale(${r.scale})">
+  return `<g class="runner" data-id="${r.id}"${r.lane >= 356 ? ` data-front="1"` : ""} transform="translate(0 ${r.lane})"><g class="mover mv-${r.id}"><g class="facer fc-${r.id}"><g transform="scale(${r.scale})">
     <g class="run run-${r.id}">${figure(r.id, t, r.o)}</g></g></g></g></g>`;
 }
 
 // ---------- regalo con candado
-const sparkles = [[96, 214], [244, 206], [86, 300], [256, 296], [128, 176], [214, 170], [170, 150], [106, 352], [236, 350]]
+const sparkles = [[96, 214], [244, 206], [86, 300], [256, 296], [128, 182], [214, 178], [170, 192], [106, 352], [236, 350]]
   .map(([x, y], i) => `<path class="spark" style="animation-delay:${(i * 0.17).toFixed(2)}s" d="M${x} ${y - 9}L${x + 2.2} ${y - 2.2}L${x + 9} ${y}L${x + 2.2} ${y + 2.2}L${x} ${y + 9}L${x - 2.2} ${y + 2.2}L${x - 9} ${y}L${x - 2.2} ${y - 2.2}Z" fill="#eaffd0"/>`).join("");
 
 const giftSvg = `
@@ -134,18 +134,236 @@ const DEFS = `<defs>
   <linearGradient id="boxg" x1="0" x2="1"><stop offset="0" stop-color="#1f2a52"/><stop offset=".5" stop-color="#33447e"/><stop offset="1" stop-color="#1a2346"/></linearGradient>
   <linearGradient id="lidg" x1="0" x2="1"><stop offset="0" stop-color="#2a3870"/><stop offset=".5" stop-color="#4357a0"/><stop offset="1" stop-color="#25315f"/></linearGradient>
   <pattern id="stripes" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="14" fill="#fff" opacity=".05"/></pattern>
-  <radialGradient id="stageglow" cx=".5" cy=".62" r=".55"><stop class="sg" offset="0" stop-opacity=".35"/><stop class="sg" offset="1" stop-opacity="0"/></radialGradient>
+  <clipPath id="ladder-clip" clipPathUnits="userSpaceOnUse"><rect x="-200" y="0" width="740" height="240"/></clipPath>
   ${RUNNERS.map((r) => gradients(r.id, TONES[r.tone])).join("")}
   <linearGradient id="box-sk" x1="0" x2="1"><stop offset="0" stop-color="#653a17"/><stop offset=".55" stop-color="#8d5524"/><stop offset=".8" stop-color="#b27846"/><stop offset="1" stop-color="#653a17"/></linearGradient>
   <linearGradient id="mma-sk" x1="0" x2="1"><stop offset="0" stop-color="#c48d66"/><stop offset=".55" stop-color="#e8b993"/><stop offset=".8" stop-color="#f6d6ba"/><stop offset="1" stop-color="#c48d66"/></linearGradient>
 </defs>`;
+
+// ---------- título animado y la letra que se cae
+const TITLE = "Parley de hoy";
+const TITLE_Y = 150;          // línea base del título (coordenadas del SVG)
+const WORK_LANE = 374;        // los de atrás pasan delante del regalo para ayudar
+const GIFT_TOP = 240;         // por aquí sale la escalera del regalo
+const NS = "http://www.w3.org/2000/svg";
+const ABORT = Symbol("abort");
+
+const reduceMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ease = (t) => t * t * (3 - 2 * t);
+const parseM = (s) => (s && s !== "none" ? new DOMMatrix(s) : new DOMMatrix());
+
+// Bolsas barajadas: nunca se repite la misma letra ni el mismo jugador dos veces seguidas
+// (y no vuelven a tocar hasta que hayan pasado todos los demás).
+const bags = { letter: [], runner: [] }, last = { letter: null, runner: null };
+function draw(kind, all) {
+  if (!bags[kind].length) {
+    let b;
+    do { b = all.slice().sort(() => Math.random() - 0.5); } while (b[0] === last[kind]);
+    bags[kind] = b;
+  }
+  const v = bags[kind].shift();
+  last[kind] = v;
+  return v;
+}
+
+function buildTitle(svg) {
+  const full = svg.querySelector(".ttl-full");
+  if (!full) return null;
+  try { if (!full.getComputedTextLength()) return null; } catch { return null; }
+  const out = [];
+  for (let i = 0; i < TITLE.length; i++) {
+    if (TITLE[i] === " ") continue;
+    const ext = full.getExtentOfChar(i);
+    const t = document.createElementNS(NS, "text");
+    const x = ext.x + ext.width / 2;
+    t.setAttribute("class", "lt");
+    t.setAttribute("x", x.toFixed(1));
+    t.setAttribute("y", TITLE_Y);
+    t.setAttribute("text-anchor", "middle");
+    t.style.setProperty("--i", out.length);
+    t.textContent = TITLE[i];
+    full.parentNode.appendChild(t);
+    out.push({ ch: TITLE[i], x, el: t });
+  }
+  full.remove();
+  return out;
+}
+
+function frame() { return new Promise((r) => requestAnimationFrame(r)); }
+async function tween(ctl, ms, fn) {
+  const t0 = performance.now();
+  for (;;) {
+    const now = await frame();
+    if (ctl.stopped || !ctl.svg.isConnected) throw ABORT;
+    const t = Math.min(1, (now - t0) / ms);
+    fn(t);
+    if (ctl.onFrame) ctl.onFrame();
+    if (t >= 1) return;
+  }
+}
+
+let current = null;
+/** Arranca el título animado y, de vez en cuando, la escena de la letra caída. Llamar tras pintar giftArena. */
+export function startArena(root) {
+  if (current) current.stopped = true;
+  const svg = root.querySelector(".arena-svg");
+  if (!svg) return;
+  const ctl = { stopped: false, svg, onFrame: null };
+  current = ctl;
+  const letters = buildTitle(svg);
+  if (!letters) return; // sin medidas (no visible): se queda el título fijo
+  (async () => {
+    const wait = (ms) => tween(ctl, ms, () => {});
+    await wait(5000);
+    for (;;) {
+      if (!reduceMotion() && !svg.closest(".arena").classList.contains("opening")) await episode(ctl, letters);
+      await wait(14000 + Math.random() * 8000);
+    }
+  })().catch((e) => { if (e !== ABORT) console.warn("arena:", e); });
+}
+
+function ladderMarkup(H) {
+  let rungs = "";
+  for (let y = -14; y > -H + 4; y -= 15) rungs += `<rect x="-8" y="${y}" width="16" height="2.6" rx="1" fill="#b9c0cb"/>`;
+  return `${rungs}<rect x="-10.5" y="${-H}" width="3.4" height="${H}" rx="1.4" fill="#dfe3e9"/><rect x="7.1" y="${-H}" width="3.4" height="${H}" rx="1.4" fill="#c5ccd6"/>
+    <rect x="-11" y="-2" width="4.4" height="3" rx="1" fill="#333"/><rect x="6.6" y="-2" width="4.4" height="3" rx="1" fill="#333"/>`;
+}
+
+async function episode(ctl, L) {
+  const svg = ctl.svg, arena = svg.closest(".arena");
+  const letter = L[draw("letter", L.map((_, i) => i))];
+  const rid = draw("runner", RUNNERS.map((r) => r.id));
+  const R = RUNNERS.find((r) => r.id === rid);
+  const g = svg.querySelector(`.runner[data-id="${R.id}"]`);
+  if (!g) return;
+  const mover = g.querySelector(".mover"), facer = g.querySelector(".facer");
+  const s = R.scale, isBack = R.lane < 356, floor = isBack ? WORK_LANE : R.lane;
+
+  // Letra que vuela (encima de todo)
+  const fly = document.createElementNS(NS, "text");
+  fly.setAttribute("class", "lt-fly");
+  fly.setAttribute("text-anchor", "middle");
+  fly.setAttribute("dominant-baseline", "central");
+  fly.textContent = letter.ch;
+  const place = (x, y, r) => fly.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${r.toFixed(1)})`);
+
+  // 1) La letra se cae y rebota en el suelo
+  const x0 = letter.x, y0 = TITLE_Y - 11, yl = floor - 9;
+  const rot = (Math.random() < 0.5 ? -1 : 1) * (78 + Math.random() * 14);
+  place(x0, y0, 0);
+  svg.appendChild(fly);
+  letter.el.classList.add("gone");
+  await tween(ctl, 900, (t) => place(x0, y0 + (yl - y0) * t * t, rot * t * t));
+  await tween(ctl, 420, (t) => place(x0, yl - 14 * Math.sin(Math.PI * t), rot));
+  await tween(ctl, 240, (t) => place(x0, yl - 4 * Math.sin(Math.PI * t), rot));
+
+  // 2) El jugador elegido deja de correr por libre y va a por ella (los demás siguen a lo suyo)
+  const T = parseFloat(getComputedStyle(mover).animationDuration) || 12;
+  let x = parseM(getComputedStyle(mover).transform).e, y = R.lane;
+  const wasDir = parseM(getComputedStyle(facer).transform).a < 0 ? -1 : 1;
+  let face = wasDir;
+  const setPos = () => {
+    g.setAttribute("transform", `translate(0 ${y.toFixed(1)})`);
+    mover.style.transform = `translateX(${x.toFixed(1)}px)`;
+    facer.style.transform = `scaleX(${face})`;
+  };
+  g.classList.add("held");
+  setPos();
+  const home = g.nextSibling;
+  if (isBack) svg.insertBefore(g, svg.querySelector(".runner[data-front]"));
+
+  const walkTo = async (tx, ty) => {
+    const fx = x, fy = y, d = Math.hypot(tx - fx, ty - fy);
+    if (Math.abs(tx - fx) > 1) face = tx > fx ? 1 : -1;
+    await tween(ctl, Math.max(250, (d / 85) * 1000), (t) => { x = fx + (tx - fx) * t; y = fy + (ty - fy) * t; setPos(); });
+  };
+  const dir = Math.sign(letter.x - x) || 1;
+  const xp = clamp(letter.x - dir * 18 * s, 14, 326);
+  await walkTo(xp, floor);
+  face = letter.x >= xp ? 1 : -1;
+  g.classList.add("idle", "carry");
+  setPos();
+
+  // 3) La recoge
+  const hand = () => [x + face * 30 * s, y - 84 * s];
+  {
+    const [hx, hy] = hand();
+    await tween(ctl, 380, (t) => { const k = ease(t); place(x0 + (hx - x0) * k, yl + (hy - yl) * k - 18 * Math.sin(Math.PI * t), rot * (1 - k)); });
+  }
+  ctl.onFrame = () => { const [hx, hy] = hand(); place(hx, hy, 0); };
+
+  // 4) Saca una escalera del regalo y la pone junto a la letra
+  const topFeet = TITLE_Y - 10 + 121 * s;
+  const H = Math.round(floor - topFeet + 14);
+  const wrap = document.createElementNS(NS, "g");
+  const lad = document.createElementNS(NS, "g");
+  lad.innerHTML = ladderMarkup(H);
+  wrap.appendChild(lad);
+  wrap.setAttribute("clip-path", "url(#ladder-clip)");
+  const ladAt = (lx, ly, r = 0) => lad.setAttribute("transform", `translate(${lx.toFixed(1)} ${ly.toFixed(1)}) rotate(${r.toFixed(1)})`);
+  ladAt(170, GIFT_TOP + H);
+  svg.insertBefore(wrap, g);
+  arena.classList.add("lid-peek");
+  await tween(ctl, 850, (t) => ladAt(170, GIFT_TOP + H * (1 - ease(t))));
+  wrap.removeAttribute("clip-path");
+  arena.classList.remove("lid-peek");
+  const sw = xp > 170 ? 1 : -1;
+  await tween(ctl, 900, (t) => { const k = ease(t); ladAt(170 + (xp - 170) * k, GIFT_TOP + (floor - GIFT_TOP) * k - 50 * Math.sin(Math.PI * t), sw * 14 * Math.sin(Math.PI * t)); });
+
+  // 5) Sube con la letra, la coloca en su sitio y baja
+  g.classList.remove("idle");
+  g.classList.add("climb");
+  await tween(ctl, ((floor - topFeet) / 52) * 1000, (t) => { y = floor - (floor - topFeet) * t; setPos(); });
+  g.classList.remove("climb");
+  g.classList.add("idle", "reach");
+  ctl.onFrame = null;
+  {
+    const [hx, hy] = hand();
+    const tx = letter.x, ty = TITLE_Y - 11;
+    await tween(ctl, 520, (t) => { const k = ease(t); place(hx + (tx - hx) * k, hy + (ty - hy) * k - 16 * Math.sin(Math.PI * t), 0); });
+  }
+  fly.remove();
+  letter.el.classList.remove("gone");
+  letter.el.classList.add("pop");
+  setTimeout(() => letter.el.classList.remove("pop"), 800);
+  await tween(ctl, 500, () => {});
+  g.classList.remove("idle", "reach", "carry");
+  g.classList.add("climb");
+  await tween(ctl, 1700, (t) => { y = topFeet + (floor - topFeet) * t; setPos(); });
+  g.classList.remove("climb");
+  g.classList.add("idle");
+
+  // 6) La escalera vuelve dentro del regalo
+  arena.classList.add("lid-peek");
+  await tween(ctl, 800, (t) => { const k = ease(t); ladAt(xp + (170 - xp) * k, floor + (GIFT_TOP - floor) * k - 50 * Math.sin(Math.PI * t), -sw * 14 * Math.sin(Math.PI * t)); });
+  wrap.setAttribute("clip-path", "url(#ladder-clip)");
+  await tween(ctl, 650, (t) => ladAt(170, GIFT_TOP + H * ease(t)));
+  arena.classList.remove("lid-peek");
+  wrap.remove();
+
+  // 7) Vuelve a su carril y sigue corriendo desde donde está
+  g.classList.remove("idle");
+  if (isBack) {
+    await walkTo(x, R.lane);
+    svg.insertBefore(g, home);
+  }
+  const p = wasDir > 0 ? ((x + 34) / 408) * 0.5 : 0.5 + ((374 - x) / 408) * 0.5;
+  for (const el of [mover, facer]) {
+    el.style.transform = "";
+    el.style.setProperty("animation-delay", `${(-p * T).toFixed(2)}s`, "important");
+  }
+  g.setAttribute("transform", `translate(0 ${R.lane})`);
+  g.classList.remove("held");
+}
 
 /** state: "locked" (sin parley: candado rojo) o "ready" (parley listo: candado verde y destellos). */
 export function giftArena(state = "locked") {
   const back = RUNNERS.filter((r) => r.lane < 356), front = RUNNERS.filter((r) => r.lane >= 356).sort((a, b) => a.lane - b.lane);
   const label = state === "ready" ? "Parley listo: toca el regalo para abrirlo" : "La IA sigue analizando: el regalo se abrirá cuando haya un parley";
   return `<div class="arena ${state}" role="img" aria-label="${label}">
-    <svg viewBox="0 168 340 312" class="arena-svg">${DEFS}
+    <svg viewBox="0 112 340 368" class="arena-svg">${DEFS}
+      <g class="ttl"><text class="ttl-full" x="170" y="${TITLE_Y}" text-anchor="middle">${TITLE}</text></g>
       ${back.map(runnerSvg).join("")}
       ${giftSvg}
       ${front.map(runnerSvg).join("")}

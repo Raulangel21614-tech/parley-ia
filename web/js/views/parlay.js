@@ -5,7 +5,7 @@ import {
 } from "../util.js";
 import { confetti } from "../confetti.js";
 import { whistle } from "../whistle.js";
-import { giftArena } from "../waiting.js";
+import { giftArena, startArena } from "../waiting.js";
 
 const NO_PARLAY_TITLE = "LA IA SIGUE ANALIZANDO. TODAVÍA NO HAY DOS OPORTUNIDADES CON SUFICIENTE VALOR.";
 const NO_VALID_TITLE = "NO HAY DOS OPORTUNIDADES VÁLIDAS EN ESTE MOMENTO. LA IA SIGUE ANALIZANDO.";
@@ -32,6 +32,7 @@ export async function renderParlay(el, _arg, alive) {
       el.innerHTML = header(null) + `
         <div class="notice info">El backend todavía no está conectado (ETAPA 3). Mientras tanto no se muestra ninguna selección: la app nunca inventa datos.</div>
         ${giftArena("locked")}`;
+      startArena(el);
       return;
     }
     throw e;
@@ -41,11 +42,13 @@ export async function renderParlay(el, _arg, alive) {
 
   if (!parlay) {
     el.innerHTML = header(null) + giftArena("locked");
+    startArena(el);
     return;
   }
   if (parlay.status === "no_parlay") {
     // Sin cartel: solo el regalo con el candado rojo (el detalle del análisis está en la pestaña Análisis)
     el.innerHTML = header(parlay) + giftArena("locked");
+    startArena(el);
     return;
   }
   // Integridad: un parley publicado debe tener exactamente dos patas.
@@ -67,6 +70,7 @@ export async function renderParlay(el, _arg, alive) {
 function renderGift(el, parlay, legs) {
   // Mismo escenario que la espera, pero con el candado verde abierto y destellos
   el.innerHTML = header(parlay) + `<button class="arena-btn" id="gift" aria-label="Abrir el parley de hoy">${giftArena("ready")}</button>`;
+  startArena(el);
   const gift = el.querySelector("#gift");
   const arena = gift.querySelector(".arena");
   gift.addEventListener("click", () => {

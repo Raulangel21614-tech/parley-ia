@@ -450,6 +450,37 @@ body:has(.arena) .topbar, body:has(.arena) .tabbar { background: rgba(0, 0, 0, .
 .arena-hint { position: absolute; left: 0; right: 0; bottom: 12px; text-align: center; font-size: 15px; color: #c9ffd9; text-shadow: 0 2px 8px #000; }
 .arena.ready { cursor: pointer; }
 .gift-floor { fill: #000; opacity: .45; }
+
+/* «Parley de hoy» dentro de la escena: letras en ola; la que se cae vuelve con un destello */
+body:has(.arena) .page-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.arena { --glow: #ff5a66; } .arena.ready { --glow: #5cf09a; }
+.arena .ttl { filter: drop-shadow(0 2px 6px rgba(0,0,0,.6)); }
+.arena .ttl text, .arena .lt-fly { font-size: 32px; font-weight: 800; fill: #fff; font-family: inherit; }
+.arena .lt { transform-box: fill-box; transform-origin: 50% 80%; animation: lt-wave 2.6s ease-in-out infinite; animation-delay: calc(var(--i) * .1s); }
+.arena .lt.gone { opacity: 0; }
+.arena .lt.pop { animation: lt-pop .8s ease-out; }
+.arena .lt-fly { filter: drop-shadow(0 0 6px var(--glow)); }
+@keyframes lt-wave { 0%, 55%, 100% { transform: translateY(0); fill: #fff; } 18% { transform: translateY(-6px) scale(1.06); fill: var(--glow); } 34% { transform: translateY(0); fill: #fff; } }
+@keyframes lt-pop { 0% { transform: scale(1.7); fill: var(--glow); filter: drop-shadow(0 0 10px var(--glow)); } 60% { transform: scale(.92); } 100% { transform: scale(1); fill: #fff; } }
+.arena .gift-lid2 { transition: transform .35s ease; }
+.arena.lid-peek .gift-lid2 { transform: translateY(-18px) rotate(-7deg); }
+
+/* El jugador que ayuda: posturas (manda sobre su animación de deporte) */
+.arena .runner.held .mover, .arena .runner.held .facer { animation: none !important; }
+.arena .runner.idle .bob, .arena .runner.climb .bob { animation: none !important; }
+.arena .runner.idle [class^="thigh-"] { animation: none !important; transform: rotate(0) !important; }
+.arena .runner.idle [class^="knee-"] { animation: none !important; transform: rotate(4deg) !important; }
+.arena .runner.carry .arm-f { animation: none !important; transform: rotate(-50deg) !important; }
+.arena .runner.carry .elbow-f { animation: none !important; transform: rotate(-50deg) !important; }
+.arena .runner.climb .thigh-f, .arena .runner.climb .thigh-b { animation: climb-thigh .7s ease-in-out infinite !important; }
+.arena .runner.climb .knee-f, .arena .runner.climb .knee-b { animation: climb-knee .7s ease-in-out infinite !important; }
+.arena .runner.climb .thigh-b, .arena .runner.climb .knee-b { animation-delay: -.35s !important; }
+.arena .runner.climb .arm-b { animation: none !important; transform: rotate(-160deg) !important; }
+.arena .runner.climb .elbow-b { animation: none !important; transform: rotate(-10deg) !important; }
+.arena .runner.reach .arm-f { animation: none !important; transform: rotate(-150deg) !important; }
+.arena .runner.reach .elbow-f { animation: none !important; transform: rotate(-5deg) !important; }
+@keyframes climb-thigh { 0%, 100% { transform: rotate(-75deg); } 50% { transform: rotate(-8deg); } }
+@keyframes climb-knee { 0%, 100% { transform: rotate(100deg); } 50% { transform: rotate(14deg); } }
 .arena-btn { display: block; width: 100%; padding: 0; margin: 0; border: 0; background: none; color: inherit; font: inherit; text-align: inherit; -webkit-tap-highlight-color: transparent; }
 
 /* Candado: rojo y cerrado / verde y abierto */
