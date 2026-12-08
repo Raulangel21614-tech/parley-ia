@@ -171,6 +171,13 @@ const DEFS = `<defs>
   <radialGradient id="bowg" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#fff0a0"/><stop offset=".45" stop-color="#ffcf33"/><stop offset="1" stop-color="#d99600"/></radialGradient>
   <radialGradient id="knotg" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#ffe680"/><stop offset=".6" stop-color="#f0b400"/><stop offset="1" stop-color="#b57a00"/></radialGradient>
   <pattern id="giftdots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="5" cy="5" r="1.7" fill="#ffd54a" opacity=".55"/><path d="M16 12.5l.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9z" fill="#ffe27a" opacity=".6"/></pattern>  <clipPath id="ladder-clip" clipPathUnits="userSpaceOnUse"><rect x="-200" y="0" width="740" height="240"/></clipPath>
+  <linearGradient id="skyg" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="112" y2="206"><stop offset="0" stop-color="#071433"/><stop offset=".45" stop-color="#16367a"/><stop offset=".8" stop-color="#3c64b0"/><stop offset="1" stop-color="#e59a5c"/></linearGradient>
+  <linearGradient id="skytop" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="112" y2="150"><stop offset="0" stop-color="#000" stop-opacity=".85"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>
+  <pattern id="crowd-a" width="28" height="13" patternUnits="userSpaceOnUse"><rect width="28" height="13" fill="#18202f"/><rect x="1" y="7" width="5.4" height="6" rx="2.2" fill="#c8102e"/><circle cx="3.7" cy="5.3" r="2" fill="#e2b48c"/><rect x="8" y="8" width="5.4" height="5" rx="2.2" fill="#1e62d0"/><circle cx="10.7" cy="6.3" r="2" fill="#8d5a3b"/><rect x="15" y="7" width="5.4" height="6" rx="2.2" fill="#f2c230"/><circle cx="17.7" cy="5.3" r="2" fill="#c68e64"/><rect x="22" y="8" width="5.4" height="5" rx="2.2" fill="#eeeeee"/><circle cx="24.7" cy="6.3" r="2" fill="#5e3b26"/><rect y="12.2" width="28" height=".8" fill="#3b4459"/></pattern>
+  <pattern id="crowd-b" width="28" height="13" patternUnits="userSpaceOnUse"><rect width="28" height="13" fill="#18202f"/><rect x="1" y="8" width="5.4" height="5" rx="2.2" fill="#2e9b46"/><circle cx="3.7" cy="6.3" r="2" fill="#8d5a3b"/><rect x="8" y="7" width="5.4" height="6" rx="2.2" fill="#eeeeee"/><circle cx="10.7" cy="5.3" r="2" fill="#e2b48c"/><rect x="15" y="8" width="5.4" height="5" rx="2.2" fill="#c8102e"/><circle cx="17.7" cy="6.3" r="2" fill="#5e3b26"/><rect x="22" y="7" width="5.4" height="6" rx="2.2" fill="#1e62d0"/><circle cx="24.7" cy="5.3" r="2" fill="#c68e64"/><rect y="12.2" width="28" height=".8" fill="#3b4459"/></pattern>
+  <radialGradient id="floodglow"><stop offset="0" stop-color="#fffbe6" stop-opacity=".95"/><stop offset=".25" stop-color="#fff3c4" stop-opacity=".45"/><stop offset="1" stop-color="#fff3c4" stop-opacity="0"/></radialGradient>
+  <linearGradient id="beamg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff8dc" stop-opacity=".16"/><stop offset="1" stop-color="#fff8dc" stop-opacity="0"/></linearGradient>
+  <linearGradient id="concrete" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#5b6478"/><stop offset="1" stop-color="#2c3344"/></linearGradient>
   ${RUNNERS.map((r) => gradients(r.id, TONES[r.tone])).join("")}
   <linearGradient id="box-sk" x1="0" x2="1"><stop offset="0" stop-color="#653a17"/><stop offset=".55" stop-color="#8d5524"/><stop offset=".8" stop-color="#b27846"/><stop offset="1" stop-color="#653a17"/></linearGradient>
   <linearGradient id="mma-sk" x1="0" x2="1"><stop offset="0" stop-color="#c48d66"/><stop offset=".55" stop-color="#e8b993"/><stop offset=".8" stop-color="#f6d6ba"/><stop offset="1" stop-color="#c48d66"/></linearGradient>
@@ -510,6 +517,76 @@ async function prankEpisode(ctl, RA, RB) {
   await Promise.all([a.release(), b.release()]);
 }
 
+// ---------- estadio de fondo: cielo al atardecer, techo, tres gradas con público, vallas LED y torres de focos
+const STADIUM = (() => {
+  let s = 11;
+  const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
+  const SHIRTS = ["#c8102e", "#1e62d0", "#f2c230", "#eeeeee", "#2e9b46", "#ff7a1a"];
+  const SKIN = ["#e2b48c", "#c68e64", "#8d5a3b", "#5e3b26"];
+  // aficionados que saltan, repartidos por las gradas (más pequeños cuanto más arriba)
+  let fans = "";
+  const tiers = [[208, 228, 0.62], [236, 256, 0.8], [264, 280, 1]];
+  for (let i = 0; i < 44; i++) {
+    const [y0, y1, k] = tiers[i % 3];
+    const x = -150 + rnd() * 640, y = y0 + 6 * k + rnd() * (y1 - y0 - 8 * k);
+    const sh = SHIRTS[Math.floor(rnd() * SHIRTS.length)], sk = SKIN[Math.floor(rnd() * SKIN.length)];
+    const arms = rnd() < 0.55 ? `<path d="M-2.2 1.5L-4 -4.5M2.2 1.5L4 -4.5" stroke="${sk}" stroke-width="1.3" stroke-linecap="round"/>` : "";
+    fans += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${k})"><g class="fan" style="--d:${(rnd() * 1.2).toFixed(2)}s">${arms}<rect x="-2.8" y="0" width="5.6" height="6" rx="2.2" fill="${sh}"/><circle cy="-1.9" r="2.1" fill="${sk}"/></g></g>`;
+  }
+  // banderas que ondean
+  let flags = "";
+  for (let i = 0; i < 7; i++) {
+    const x = -120 + i * 92 + rnd() * 30, y = 238 + rnd() * 30, c = SHIRTS[i % SHIRTS.length];
+    flags += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><path d="M0 0V-14" stroke="#ddd" stroke-width=".8"/><path class="flag" d="M0 -14h11l-2 3.5 2 3.5H0z" fill="${c}"/></g>`;
+  }
+  // flashes de cámaras
+  let flashes = "";
+  for (let i = 0; i < 18; i++) flashes += `<circle class="flash" cx="${(-150 + rnd() * 640).toFixed(1)}" cy="${(208 + rnd() * 72).toFixed(1)}" r="1.3" style="--d:${(rnd() * 6).toFixed(2)}s"/>`;
+  // estrellas tenues arriba
+  let stars = "";
+  for (let i = 0; i < 26; i++) stars += `<circle cx="${(-150 + rnd() * 640).toFixed(1)}" cy="${(116 + rnd() * 50).toFixed(1)}" r="${(0.4 + rnd() * 0.6).toFixed(2)}" fill="#fff" opacity="${(0.3 + rnd() * 0.5).toFixed(2)}"/>`;
+  // vallas LED: el texto corre en bucle
+  let led = "";
+  for (let x = -300; x < 760; x += 90) led += `<text x="${x}" y="290.2" font-size="8" font-weight="900" letter-spacing="1">PARLAY IA ★</text>`;
+  const tower = (x, dir) => `<g class="tower">
+      <polygon points="${x + dir * 4},139 ${170 + dir * 40},300 ${170 - dir * 150},300" fill="url(#beamg)"/>
+      <path d="M${x} 292L${x + dir * 3} 142M${x + dir * 6} 292L${x + dir * 3} 142" stroke="#4a5263" stroke-width="1.6"/>
+      <path d="M${x + 0.5} 280L${x + dir * 5.5} 260L${x + 0.8} 240L${x + dir * 5} 220L${x + 1.2} 200L${x + dir * 4.6} 180L${x + 1.6} 160" stroke="#3a4152" stroke-width=".7" fill="none"/>
+      <rect x="${x + dir * 3 - 13}" y="128" width="26" height="14" rx="1.5" fill="#262c38" stroke="#596274" stroke-width=".8"/>
+      ${[0, 1, 2, 3].map((c) => [0, 1].map((r) => `<circle cx="${x + dir * 3 - 9 + c * 6}" cy="${132 + r * 6}" r="2.1" fill="#fffbe6"/>`).join("")).join("")}
+      <circle class="flood" cx="${x + dir * 3}" cy="135" r="30" fill="url(#floodglow)"/>
+    </g>`;
+  return `<g class="stadium" aria-hidden="true">
+    <rect x="-320" y="-400" width="980" height="612" fill="#071433"/>
+    <rect x="-320" y="112" width="980" height="100" fill="url(#skyg)"/>
+    ${stars}
+    <g fill="#fff" opacity=".07"><ellipse cx="60" cy="176" rx="46" ry="5"/><ellipse cx="250" cy="168" rx="60" ry="6"/><ellipse cx="300" cy="186" rx="34" ry="4"/></g>
+    <rect class="sky-tint" x="-320" y="-400" width="980" height="612"/>
+    <rect x="-320" y="112" width="980" height="40" fill="url(#skytop)"/>
+    <!-- techo de la tribuna con lucecitas debajo -->
+    <path d="M-320 198Q170 186 660 198V207H-320Z" fill="#1c2230"/>
+    <path d="M-320 205Q170 193 660 205" stroke="#7a8499" stroke-width="1" fill="none"/>
+    <g fill="#fff6c8">${Array.from({ length: 22 }, (_, i) => `<circle cx="${-300 + i * 46}" cy="${203.5 - 6 * Math.cos(((-300 + i * 46) - 170) / 980 * Math.PI)}" r=".9"/>`).join("")}</g>
+    <!-- gradas -->
+    <rect x="-320" y="207" width="980" height="23" fill="url(#crowd-a)"/>
+    <rect x="-320" y="230" width="980" height="3.5" fill="url(#concrete)"/>
+    <rect x="-320" y="233.5" width="980" height="25" fill="url(#crowd-b)"/>
+    <rect x="-320" y="258.5" width="980" height="3.5" fill="url(#concrete)"/>
+    <rect x="-320" y="262" width="980" height="20" fill="url(#crowd-a)"/>
+    <rect x="-320" y="207" width="980" height="23" fill="#000" opacity=".28"/>
+    <rect x="-320" y="233.5" width="980" height="25" fill="#000" opacity=".14"/>
+    ${flags}
+    <g class="fans">${fans}</g>
+    ${flashes}
+    <!-- vallas publicitarias LED -->
+    <rect x="-320" y="282" width="980" height="11" fill="#06090f"/>
+    <rect x="-320" y="282" width="980" height="1" fill="#39404f"/>
+    <g class="led">${led}</g>
+    ${tower(10, 1)}
+    ${tower(330, -1)}
+  </g>`;
+})();
+
 // ---------- césped: franjas de corte en perspectiva, borde con briznas y matas sueltas
 const GRASS = (() => {
   const bands = [[292, 304], [304, 318], [318, 336], [336, 358], [358, 386], [386, 420], [420, 462], [462, 510], [510, 552]];
@@ -540,6 +617,7 @@ export function giftArena(state = "locked") {
   const label = state === "ready" ? "Parlay listo: toca el regalo para abrirlo" : "La IA sigue analizando: el regalo se abrirá cuando haya un parlay";
   return `<div class="arena ${state}" role="img" aria-label="${label}">
     <svg viewBox="0 112 340 428" class="arena-svg">${DEFS}
+      ${STADIUM}
       ${GRASS}
       <g class="ttl"><text class="ttl-full" x="170" y="${TITLE_Y}" text-anchor="middle">${TITLE}</text></g>
       ${back.map(runnerSvg).join("")}
