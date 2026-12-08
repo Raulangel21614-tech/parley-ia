@@ -2,6 +2,16 @@ import { getSourcesStatus, getSettings, isConfigured, isFixtureMode, NotConfigur
 import { esc, ago, fmtDateTime, toast, pct } from "../util.js";
 import { pushSupport, currentSubscription, enablePush, disablePush, isIOS, isStandalone } from "../push.js";
 
+function pushStatusText(support, sub) {
+  if (!support.ok) return support.reason;
+  if (sub) return "Activadas en este dispositivo";
+  if (Notification.permission === "denied")
+    return isIOS()
+      ? "Bloqueadas en el iPhone: Ajustes → Notificaciones → Parley IA → activa «Permitir notificaciones» y vuelve aquí."
+      : "Bloqueadas en este navegador: permite las notificaciones para este sitio en sus ajustes.";
+  return "Desactivadas · toca el interruptor";
+}
+
 export async function renderSettings(el, _a, alive) {
   let sources = null, settings = null, err = "";
   try { [sources, settings] = await Promise.all([getSourcesStatus(), getSettings()]); }
@@ -19,7 +29,7 @@ export async function renderSettings(el, _a, alive) {
     <div class="section-title">Notificaciones</div>
     <div class="panel">
       <div class="toggle">
-        <div><div class="t-label">Avisarme cuando el parley esté listo</div><div class="t-sub">${support.ok ? (sub ? "Activadas en este dispositivo" : "Desactivadas") : esc(support.reason)}</div></div>
+        <div><div class="t-label">Avisarme cuando el parley esté listo</div><div class="t-sub" id="push-status">${esc(pushStatusText(support, sub))}</div></div>
         <label class="switch"><input type="checkbox" id="push" ${sub ? "checked" : ""} ${support.ok ? "" : "disabled"}><i></i></label>
       </div>
       <p class="faint" style="font-size:12px;margin-bottom:0">En iPhone las notificaciones web usan el sonido estándar del sistema: iOS no permite elegir un sonido personalizado ni activar la vibración desde una app web. Al tocar la notificación se abre “Parley de hoy”.</p>
@@ -78,12 +88,17 @@ export async function renderSettings(el, _a, alive) {
   });
   el.querySelector("#reset-gift").addEventListener("click", () => { localStorage.removeItem("revealed_parlay_id"); toast("La caja se mostrará de nuevo"); });
   const push = el.querySelector("#push");
+  const status = el.querySelector("#push-status");
   push.addEventListener("change", async () => {
     push.disabled = true;
+    status.textContent = push.checked ? "Pidiendo permiso…" : "Desactivando…";
     try {
-      if (push.checked) { await enablePush(); toast("Notificaciones activadas"); }
-      else { await disablePush(); toast("Notificaciones desactivadas"); }
-    } catch (e) { push.checked = !push.checked; toast(e.message); }
+      if (push.checked) { await enablePush(); status.textContent = "Activadas en este dispositivo"; toast("Notificaciones activadas"); }
+      else { await disablePush(); status.textContent = "Desactivadas"; toast("Notificaciones desactivadas"); }
+    } catch (e) {
+      push.checked = !push.checked;
+      status.textContent = "No se pudo: " + (e?.message || e);   // se queda escrito, no desaparece
+    }
     push.disabled = false;
   });
 }
