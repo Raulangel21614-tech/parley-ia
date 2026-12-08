@@ -80,6 +80,24 @@ Deno.serve(async (req) => {
   if (!origin || !ALLOWED.some((re) => re.test(origin))) return json({ error: "origen no permitido" }, 403, h);
   const key = Deno.env.get("GEMINI_API_KEY");
   if (!key) return json({ error: "sin_clave", message: "Falta configurar la clave de Gemini en el servidor" }, 503, h);
+  // DIAGNÓSTICO TEMPORAL: velocidad con las reglas reales de la asistente (no devuelve ninguna clave)
+  if (new URL(req.url).searchParams.get("diag") === "2") {
+    const out: any[] = [];
+    const models = ["gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-flash-lite-latest"];
+    const q = "¿Cuántos puntos ha hecho Stephen Curry en sus últimos 5 partidos? Muéstramelo en una gráfica.";
+    const jobs = models.flatMap((n) => ["minimal", "low"].map(async (lvl) => {
+      const t = Date.now();
+      const rr = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${n}:generateContent`, { method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": key }, signal: AbortSignal.timeout(60_000),
+        body: JSON.stringify({ systemInstruction: { parts: [{ text: SYSTEM }] }, contents: [{ role: "user", parts: [{ text: q }] }], tools: TOOLS,
+          generationConfig: { temperature: 0.35, maxOutputTokens: 2048, thinkingConfig: { thinkingLevel: lvl } } }) }).catch(() => null);
+      const jj = rr ? await rr.json().catch(() => ({})) : {};
+      const part = jj?.candidates?.[0]?.content?.parts?.find((p: any) => p.functionCall || p.text);
+      out.push({ n, lvl, status: rr?.status ?? "timeout", ms: Date.now() - t, did: part?.functionCall?.name || (part?.text || "").slice(0, 60) });
+    }));
+    await Promise.all(jobs);
+    return json({ out }, 200, h);
+  }
   const raw = await req.text();
   if (raw.length > MAX_BODY) return json({ error: "conversación demasiado larga: empieza una nueva" }, 413, h);
   let body: any;
