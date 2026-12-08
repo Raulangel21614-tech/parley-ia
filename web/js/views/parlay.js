@@ -1,4 +1,4 @@
-import { getLatestParlay, NotConfigured, isFixtureMode } from "../api.js";
+import { getLatestParlay, getAnalyzedSports, NotConfigured, isFixtureMode } from "../api.js";
 import {
   esc, pct, cents, dec, money, signed, fmtDateTime, ago, avatar, wireImageFallbacks, lightBadge, sportOf, sportIcon,
   STATUS_TXT, openSheet, copyText, toast, emptyState, positionFor, kalshiMarketUrl, marketTypeName, isNum, selectionTitle,
@@ -44,6 +44,7 @@ export async function renderParlay(el, _arg, alive) {
   if (!parlay) {
     el.innerHTML = header(null) + giftArena("locked");
     startArena(el);
+    fillAnalyzedSports(el, alive);
     watchForParlay(el, alive, "none");
     return;
   }
@@ -51,6 +52,7 @@ export async function renderParlay(el, _arg, alive) {
     // Sin cartel: solo el regalo con el candado rojo (el detalle del análisis está en la pestaña Análisis)
     el.innerHTML = header(parlay) + giftArena("locked");
     startArena(el);
+    fillAnalyzedSports(el, alive);
     watchForParlay(el, alive, parlay.id + parlay.status);
     return;
   }
@@ -67,6 +69,15 @@ export async function renderParlay(el, _arg, alive) {
   } else {
     renderCards(el, parlay, legs, false);
   }
+}
+
+// Sin parlay todavía: el anillo atrae los deportes que la IA está analizando ahora (nunca otros).
+async function fillAnalyzedSports(el, alive) {
+  try {
+    const sports = await getAnalyzedSports();
+    const arena = el.querySelector(".arena.locked");
+    if (alive() && arena) arena.dataset.sports = sports.join(",");
+  } catch { /* sin datos: el anillo gira sin objetos */ }
 }
 
 // Con la app abierta en espera: cada minuto mira si ya hay parlay y, si lo hay, pasa al regalo verde
@@ -94,7 +105,7 @@ function watchForParlay(el, alive, prevKey) {
 // ---------------- Caja de regalo ----------------
 function renderGift(el, parlay, legs) {
   // Mismo escenario que la espera, pero con el candado verde abierto y destellos
-  el.innerHTML = header(parlay) + `<button class="arena-btn" id="gift" aria-label="${L("Abrir el parlay de hoy", "Open today's parlay")}">${giftArena("ready")}</button>`;
+  el.innerHTML = header(parlay) + `<button class="arena-btn" id="gift" aria-label="${L("Abrir el parlay de hoy", "Open today's parlay")}">${giftArena("ready", legs.map((p) => p.sport))}</button>`;
   startArena(el);
   const gift = el.querySelector("#gift");
   const arena = gift.querySelector(".arena");

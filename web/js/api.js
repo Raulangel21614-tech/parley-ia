@@ -91,6 +91,16 @@ export async function getLive() {
 }
 
 /** Candidatos de la última ejecución del analizador. */
+/** Deportes que la IA está analizando ahora (los candidatos no descartados de la última ejecución).
+ *  Lo usa el anillo del regalo mientras aún no hay parlay. Petición pequeña: solo la columna «sport». */
+export async function getAnalyzedSports() {
+  if (fixtureMode) return [...new Set(fixtures.candidates.rows.map((r) => r.sport))];
+  const last = await rest("candidates?select=run_id&order=run_at.desc&limit=1");
+  if (!last?.length) return [];
+  const rows = await rest(`candidates?select=sport&run_id=eq.${encodeURIComponent(last[0].run_id)}&light=neq.red&limit=500`);
+  return [...new Set((rows || []).map((r) => r.sport).filter(Boolean))];
+}
+
 export async function getLatestCandidates() {
   if (fixtureMode) return fixtures.candidates;
   const last = await rest("candidates?select=run_id,run_at&order=run_at.desc&limit=1");

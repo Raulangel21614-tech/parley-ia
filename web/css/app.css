@@ -690,3 +690,34 @@ html, body { touch-action: pan-x pan-y; overscroll-behavior: none; -webkit-text-
 /* Contador de ganadas y perdidas del historial */
 .kpis.hist-count { grid-template-columns: repeat(2, 1fr); margin-bottom: 12px; }
 .kpis.hist-count .v { font-size: 30px; }
+
+/* ---------- Anillo de energía alrededor del regalo (web/js/ring.js) ----------
+   Se gira el círculo aplastado: parece que el vórtice orbita en 3D. Las familias de filamentos titilan con
+   desfase, dos ondas de luz recorren la corona más rápido y los nodos del borde laten uno tras otro. */
+.arena .ring-spin { animation: ring-spin 46s linear infinite; }
+.arena .ring-wave { animation: ring-spin 7.5s linear infinite; }
+.arena .ring-wave2 { animation: ring-spin 12s linear infinite reverse; opacity: .7; }
+.arena .ring-parts { animation: ring-spin 24s linear infinite; }
+@keyframes ring-spin { to { transform: rotate(360deg); } }
+.arena .rs1 { animation: ring-spin 46s linear infinite, ring-shimmer 3.6s ease-in-out infinite; }
+.arena .rs2 { animation: ring-spin 46s linear infinite, ring-shimmer 3.6s ease-in-out -1.2s infinite; }
+.arena .rs3 { animation: ring-spin 46s linear infinite, ring-shimmer 3.6s ease-in-out -2.4s infinite; }
+@keyframes ring-shimmer { 0%, 100% { opacity: .65; } 50% { opacity: 1; } }
+.arena .rn { fill: #ebe6ff; animation: ring-node 2.8s ease-in-out infinite; animation-delay: calc(var(--d) * -1); }
+.arena .rn-glow { animation: ring-node 2.8s ease-in-out infinite; animation-delay: calc(var(--d) * -1); }
+@keyframes ring-node { 0%, 100% { opacity: .35; } 45% { opacity: 1; } }
+.arena .rp { fill: #cfd8ff; animation: ring-node 3.4s ease-in-out infinite; animation-delay: calc(var(--d) * -1); }
+.arena .ring-halo { animation: ring-breath 4.5s ease-in-out infinite; }
+.arena .gift-halo { animation: ring-breath 4.5s ease-in-out infinite; }
+@keyframes ring-breath { 0%, 100% { opacity: .7; } 50% { opacity: 1; } }
+.arena .ring-front { opacity: .95; }
+.arena .ring-back { opacity: .8; }
+.arena .ring-flash { opacity: 0; }
+/* Objetos deportivos que orbitan y son capturados */
+.arena .orb-link { stroke: #c4b6ff; stroke-width: .9; stroke-dasharray: 2 2; }
+.arena .orb text { font-family: inherit; }
+.arena .orb-flash { fill: #efeaff; }
+/* Al tocar el regalo: el anillo se enciende un instante (no retrasa la apertura) */
+.arena.opening .ring-flash { animation: ring-burst .9s ease-out; }
+.arena.opening .ring-spin, .arena.opening .ring-wave { animation-duration: 3s; }
+@keyframes ring-burst { 0% { opacity: 0; } 25% { opacity: 1; } 100% { opacity: 0; } }
