@@ -37,6 +37,7 @@ self.addEventListener("push", (e) => {
     icon: "icons/icon-192.png",
     badge: "icons/icon-192.png",
     tag: d.tag || "parlay",
+    renotify: true, // con la misma etiqueta, avisar de nuevo en vez de sustituir en silencio
     data: { url: d.url || "./#/parlay" },
     vibrate: [120, 60, 120], // ignorado en iOS
   }));

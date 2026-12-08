@@ -41,6 +41,8 @@ export async function renderSettings(el, _a, alive) {
         <label class="switch"><input type="checkbox" id="dark" ${document.documentElement.dataset.theme !== "light" ? "checked" : ""}><i></i></label></div>
       <div class="toggle"><div><div class="t-label">Volver a mostrar la caja de regalo</div><div class="t-sub">La animación aparece una sola vez por parley nuevo</div></div>
         <button class="btn" id="reset-gift" style="padding:8px 12px">Restablecer</button></div>
+      <div class="toggle"><div><div class="t-label">Ver demo de la caja de regalo</div><div class="t-sub">Datos ficticios con franja roja; no se guarda nada</div></div>
+        <a class="btn" href="./?fixture=1#/parlay" style="padding:8px 12px;text-decoration:none">Ver demo</a></div>
     </div>
 
     <div class="section-title">Instalar en iPhone</div>

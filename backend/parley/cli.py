@@ -140,7 +140,7 @@ def push_test() -> None:
     from .push import send_all
     # Abre la DEMO (?fixture=1: datos ficticios con franja roja); no escribe nada falso en la base de datos.
     print(send_all("Parley IA · prueba", "Toca para ver la demo de la caja de regalo (datos ficticios).",
-                   url="./?fixture=1#/parlay", tag="test"))
+                   url="./?fixture=1#/parlay", tag=f"test-{int(time.time())}"))  # etiqueta única: iOS no la oculta
 
 
 def check() -> None:
