@@ -87,7 +87,7 @@ async function refreshStatus() {
   }
 }
 
-// Música de estadio de fondo (volumen bajo). Empieza al abrirse las puertas; botón 🔊 para silenciarla.
+// Música de fondo (la pista del usuario, en bucle). Empieza al abrirse las puertas; botón 🔊 para silenciarla.
 const SPEAKER_ON = `<svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path fill="currentColor" d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.6 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="1.9" fill="none" stroke-linecap="round"/></svg>`;
 const SPEAKER_OFF = `<svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path fill="currentColor" d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 9.5l5 5m0-5-5 5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>`;
 function setupMusic() {
