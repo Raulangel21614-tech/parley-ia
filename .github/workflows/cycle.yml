@@ -27,6 +27,7 @@ jobs:
         working-directory: backend
     steps:
       - name: Hora de inicio
+        working-directory: .
         run: echo "START=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -45,6 +46,7 @@ jobs:
         run: python -m parley.cli cycle
       - name: Lanzar el siguiente ciclo (~10 min después del inicio de este)
         if: ${{ !cancelled() }}
+        working-directory: .
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
