@@ -5,6 +5,7 @@ name: Desplegar asistente
 #   SUPABASE_ACCESS_TOKEN  → Supabase → Account → Access Tokens
 #   GEMINI_API_KEY         → Google AI Studio → Get API key (plan gratuito)
 # Las claves solo viven en GitHub y en Supabase: nunca en el código ni en la app.
+# El token de Supabase solo tiene permisos sobre parley-ia (funciones y sus secretos) y caduca a los 90 días.
 
 on:
   push:
