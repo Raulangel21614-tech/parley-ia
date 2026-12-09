@@ -200,10 +200,10 @@ export function setArenaMode(m) { arenaMode = m === "demo" ? "demo" : m === "v1"
 const TITLE = L("Parlay de hoy", "Today's Parlay");
 // Título minimalista: letra fina y espaciada, gris con un filo blanco (como los títulos de Apple)
 const minimalTitle = (text, cx, y) => `<g class="mtitle" aria-hidden="true">
-  <defs><linearGradient id="mt-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#5d6575"/><stop offset=".55" stop-color="#8b93a3"/><stop offset="1" stop-color="#b4bbc8"/></linearGradient></defs>
+  <defs><linearGradient id="mt-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#e3e9f3"/><stop offset="1" stop-color="#b9c4d6"/></linearGradient></defs>
   <text x="${cx}" y="${y + 0.7}" text-anchor="middle" class="mt-edge">${text.toUpperCase()}</text>
   <text x="${cx}" y="${y}" text-anchor="middle" fill="url(#mt-fill)">${text.toUpperCase()}</text>
-  <path d="M${cx - 22} ${y + 9}H${cx + 22}" stroke="#c4cad5" stroke-width=".6" stroke-linecap="round"/></g>`;
+  <path d="M${cx - 22} ${y + 9}H${cx + 22}" stroke="#ffffff" stroke-opacity=".45" stroke-width=".6" stroke-linecap="round"/></g>`;
 const TITLE_Y = 150;          // línea base del título (coordenadas del SVG)
 const WORK_LANE = 374;        // los de atrás pasan delante del regalo para ayudar
 const GIFT_TOP = 240;         // por aquí sale la escalera del regalo
@@ -698,20 +698,10 @@ const FUTURE_BG = (() => {
     <rect class="fhz" x="-60" y="${HZ - 0.8}" width="460" height="1.6" fill="url(#fhz)"/>
   </g>`;
 })();
-// ---------- Demo: «centro de control de IA deportiva». HUD holográfico alrededor del anillo (sin marco: el usuario pidió quitar el cuadro),
-// barrido de radar, flujos de datos y suelo de rejilla con el círculo central de un campo. Decorativo: no muestra
-// cifras inventadas (los únicos datos reales de la escena son los partidos de los nodos).
+// ---------- Fondo de la pantalla principal: azul limpio y minimalista. Decorativo: no muestra cifras inventadas
+// (los únicos datos reales de la escena son los partidos de los nodos).
 const AI_BG = (() => {
-  let sd = 131;
-  const rnd = () => ((sd = (sd * 9301 + 49297) % 233280) / 233280);
   const HZ = 452, VPX = 170, CX = 170, CY = 318;
-  let stars = "";
-  for (let i = 0; i < 60; i++) stars += `<circle class="fstar" cx="${(-40 + rnd() * 420).toFixed(1)}" cy="${(-30 + rnd() * 470).toFixed(1)}" r="${(0.3 + rnd() * 0.7).toFixed(2)}" style="--d:${(rnd() * 5).toFixed(2)}s;--t:${(2.5 + rnd() * 3).toFixed(2)}s"/>`;
-  let ticks = "";
-  for (let i = 0; i < 120; i++) {
-    const a = (i / 120) * Math.PI * 2, r1 = 158, r2 = i % 10 === 0 ? 168 : i % 5 === 0 ? 164 : 161;
-    ticks += `M${(CX + r1 * Math.cos(a)).toFixed(1)} ${(CY + r1 * Math.sin(a) * 0.5).toFixed(1)}L${(CX + r2 * Math.cos(a)).toFixed(1)} ${(CY + r2 * Math.sin(a) * 0.5).toFixed(1)}`;
-  }
   const arc = (r, a0, a1, ry = 0.5) => {
     const p0 = [CX + r * Math.cos(a0), CY + r * Math.sin(a0) * ry], p1 = [CX + r * Math.cos(a1), CY + r * Math.sin(a1) * ry];
     return `M${p0[0].toFixed(1)} ${p0[1].toFixed(1)}A${r} ${r * ry} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${p1[0].toFixed(1)} ${p1[1].toFixed(1)}`;
@@ -719,39 +709,28 @@ const AI_BG = (() => {
   let vlines = "", hlines = "";
   for (let i = -14; i <= 14; i++) vlines += `<path d="M${VPX} ${HZ}L${(VPX + i * 46).toFixed(1)} 760"/>`;
   for (let i = 0; i < 9; i++) hlines += `<path class="fgrid-h" style="--d:${(-i * 0.5).toFixed(2)}s" d="M-400 ${HZ}H740"/>`;
-  return `<g class="future ai" aria-hidden="true">
+  // Azul limpio: cielo degradado de azul profundo a azul eléctrico, un resplandor suave detrás de la rueda,
+  // dos órbitas finas y un suelo con rejilla tenue. Sin estrellas, hexágonos ni barridos: minimalista.
+  return `<g class="future ai clean" aria-hidden="true">
     <defs>
-      <linearGradient id="aisky" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="-160" y2="${HZ}"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#f6f8fb"/><stop offset=".85" stop-color="#eceff5"/><stop offset="1" stop-color="#e2e7ef"/></linearGradient>
-      <linearGradient id="aifloor" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${HZ}" y2="760"><stop offset="0" stop-color="#e6eaf1"/><stop offset=".3" stop-color="#f1f3f7"/><stop offset="1" stop-color="#fbfcfd"/></linearGradient>
-      <radialGradient id="aicore" cx="${CX}" cy="${CY}" r="190" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#9db4e6" stop-opacity=".22"/><stop offset=".55" stop-color="#b9b3ea" stop-opacity=".08"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
-      <linearGradient id="aisweep" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#8fa6d4" stop-opacity="0"/><stop offset="1" stop-color="#8fa6d4" stop-opacity=".16"/></linearGradient>
-      <linearGradient id="aiscan" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#c3cde0" stop-opacity="0"/><stop offset=".5" stop-color="#c3cde0" stop-opacity=".18"/><stop offset="1" stop-color="#c3cde0" stop-opacity="0"/></linearGradient>
-      <linearGradient id="aigrid" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${HZ}" y2="760"><stop offset="0" stop-color="#9aa8c2" stop-opacity=".05"/><stop offset=".2" stop-color="#9aa8c2" stop-opacity=".32"/><stop offset="1" stop-color="#8d98b3" stop-opacity=".5"/></linearGradient>
-      <linearGradient id="aihz" x1="0" x2="1"><stop offset="0" stop-color="#b8c2d3" stop-opacity="0"/><stop offset=".3" stop-color="#b8c2d3"/><stop offset=".5" stop-color="#8e99ad"/><stop offset=".7" stop-color="#b8c2d3"/><stop offset="1" stop-color="#b8c2d3" stop-opacity="0"/></linearGradient>
-      <pattern id="aihex" width="18" height="31.2" patternUnits="userSpaceOnUse"><path d="M9 0L18 5.2V15.6L9 20.8L0 15.6V5.2ZM9 20.8V31.2" fill="none" stroke="#c2cbdb" stroke-width=".4" opacity=".45"/></pattern>
+      <linearGradient id="aisky" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="-160" y2="${HZ}"><stop offset="0" stop-color="#03123d"/><stop offset=".45" stop-color="#0a2a86"/><stop offset=".8" stop-color="#1652d8"/><stop offset="1" stop-color="#3a7bff"/></linearGradient>
+      <linearGradient id="aifloor" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${HZ}" y2="760"><stop offset="0" stop-color="#2a63ec"/><stop offset=".35" stop-color="#0f3399"/><stop offset="1" stop-color="#051646"/></linearGradient>
+      <radialGradient id="aicore" cx="${CX}" cy="${CY}" r="200" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#7fb2ff" stop-opacity=".45"/><stop offset=".5" stop-color="#4f86ff" stop-opacity=".16"/><stop offset="1" stop-color="#4f86ff" stop-opacity="0"/></radialGradient>
+      <linearGradient id="aigrid" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${HZ}" y2="760"><stop offset="0" stop-color="#bcd4ff" stop-opacity="0"/><stop offset=".25" stop-color="#bcd4ff" stop-opacity=".18"/><stop offset="1" stop-color="#bcd4ff" stop-opacity=".3"/></linearGradient>
+      <linearGradient id="aihz" x1="0" x2="1"><stop offset="0" stop-color="#cfe0ff" stop-opacity="0"/><stop offset=".5" stop-color="#ffffff"/><stop offset="1" stop-color="#cfe0ff" stop-opacity="0"/></linearGradient>
       <clipPath id="aifloor-clip" clipPathUnits="userSpaceOnUse"><rect x="-400" y="${HZ}" width="1140" height="320"/></clipPath>
     </defs>
     <rect x="-400" y="-200" width="1140" height="${HZ + 200}" fill="url(#aisky)"/>
-    <rect x="-400" y="-200" width="1140" height="${HZ + 200}" fill="url(#aihex)" class="ai-hexes"/>
-    <g class="fstars">${stars}</g>
-    <circle cx="${CX}" cy="${CY}" r="190" fill="url(#aicore)"/>
+    <circle cx="${CX}" cy="${CY}" r="200" fill="url(#aicore)"/>
     <g class="ai-hud" fill="none">
-      <ellipse cx="${CX}" cy="${CY}" rx="158" ry="79" stroke="#a9b6cc" stroke-width=".6" opacity=".7"/>
-      <path d="${ticks}" stroke="#b3bed0" stroke-width=".7" opacity=".7"/>
-      <ellipse cx="${CX}" cy="${CY}" rx="182" ry="91" stroke="#bcc6d6" stroke-width=".5" stroke-dasharray="2 5" opacity=".7"/>
-      <g class="ai-rot"><path d="${arc(172, -2.6, -1.4)}M${arc(172, 0.4, 1.3).slice(1)}" stroke="#8d9cb8" stroke-width="1.6" opacity=".55"/></g>
-      <g class="ai-rot rev"><path d="${arc(150, -0.9, 0.2)}M${arc(150, 2.0, 3.1).slice(1)}" stroke="#a7a2c9" stroke-width="1.2" opacity=".5"/></g>
-      <g class="ai-sweep"><path d="M${CX} ${CY}L${CX + 182} ${CY}A182 91 0 0 0 ${(CX + 182 * Math.cos(-0.7)).toFixed(1)} ${(CY + 91 * Math.sin(-0.7)).toFixed(1)}Z" fill="url(#aisweep)" stroke="none"/></g>
+      <ellipse cx="${CX}" cy="${CY}" rx="182" ry="91" stroke="#ffffff" stroke-width=".5" opacity=".22"/>
+      <g class="ai-rot"><path d="${arc(172, -2.6, -1.4)}M${arc(172, 0.4, 1.3).slice(1)}" stroke="#ffffff" stroke-width="1.2" stroke-linecap="round" opacity=".55"/></g>
     </g>
     <text x="170" y="164" text-anchor="middle" class="ai-label">${L("CENTRO DE CONTROL · IA DEPORTIVA", "CONTROL CENTER · SPORTS AI")}</text>
-    <rect class="ai-scanline" x="-400" y="40" width="1140" height="46" fill="url(#aiscan)"/>
     <rect x="-400" y="${HZ}" width="1140" height="320" fill="url(#aifloor)"/>
-    <g clip-path="url(#aifloor-clip)" stroke="url(#aigrid)" stroke-width=".8" fill="none">${vlines}${hlines}
-      <ellipse cx="${VPX}" cy="${HZ + 58}" rx="78" ry="16" stroke="#a3afc4" stroke-width="1" opacity=".55"/>
-      <path d="M${VPX} ${HZ}V760" stroke="#a3afc4" stroke-width="1" opacity=".45"/>
-    </g>
+    <g clip-path="url(#aifloor-clip)" stroke="url(#aigrid)" stroke-width=".6" fill="none">${vlines}${hlines}</g>
     <ellipse cx="${VPX}" cy="${HZ}" rx="260" ry="20" fill="url(#aicore)"/>
-    <rect class="fhz" x="-60" y="${HZ - 0.8}" width="460" height="1.6" fill="url(#aihz)"/>
+    <rect class="fhz" x="-60" y="${HZ - 0.6}" width="460" height="1.2" fill="url(#aihz)"/>
   </g>`;
 })();
 

@@ -431,12 +431,14 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; font-varian
 /* El estadio ocupa TODA la pantalla, detrás de la barra de arriba y de las pestañas */
 .arena { position: fixed; inset: 0; z-index: 0; margin: 0; }
 .arena-svg { display: block; width: 100%; height: 100%; }
-body:has(.arena) { background: #f6f8fb; min-height: 100dvh; }
+body:has(.arena) { background: #0a2a86; min-height: 100dvh; }
 body:has(.arena) .view > :not(.arena):not(.arena-btn) { position: relative; z-index: 1; }
-body:has(.arena) .page-head { color: #1d2433; }
-body:has(.arena) .topbar, body:has(.arena) .tabbar { background: rgba(255, 255, 255, .55); border-color: rgba(20, 30, 50, .07); -webkit-backdrop-filter: blur(22px) saturate(180%); backdrop-filter: blur(22px) saturate(180%); color: #1d2433; }
-body:has(.arena) .brand-name { color: #1d2433; } body:has(.arena) .tabbar a { color: #7a8394; } body:has(.arena) .tabbar a.active { color: #1d2433; }
-.arena-hint { position: absolute; left: 0; right: 0; bottom: calc(96px + var(--safe-bottom)); text-align: center; font-size: 15px; color: #1f7a45; text-shadow: 0 1px 0 #fff; }
+body:has(.arena) .page-head { color: #fff; } body:has(.arena) .page-head .eyebrow, body:has(.arena) .page-meta { color: rgba(255,255,255,.75); }
+body:has(.arena) .topbar, body:has(.arena) .tabbar { background: rgba(4, 20, 80, .32); border-color: rgba(255, 255, 255, .1); -webkit-backdrop-filter: blur(22px) saturate(180%); backdrop-filter: blur(22px) saturate(180%); color: #fff; }
+body:has(.arena) .brand-name { color: #fff; } body:has(.arena) .brand-sub { color: rgba(255,255,255,.7); }
+body:has(.arena) .tabbar a { color: rgba(255,255,255,.7); } body:has(.arena) .tabbar a.active { color: #fff; }
+body:has(.arena) .icon-btn { background: rgba(255,255,255,.14); border-color: rgba(255,255,255,.22); box-shadow: none; color: #fff; }
+.arena-hint { position: absolute; left: 0; right: 0; bottom: calc(96px + var(--safe-bottom)); text-align: center; font-size: 15px; color: #c9ffd9; text-shadow: 0 2px 8px rgba(0,0,0,.4); }
 .arena.ready { cursor: pointer; }
 .gift-floor { fill: #000; opacity: .45; }
 /* Estadio de fondo */
@@ -712,7 +714,7 @@ html, body { touch-action: pan-x pan-y; overscroll-behavior: none; -webkit-text-
 .arena .mcard { filter: drop-shadow(0 5px 9px rgba(40, 55, 90, .16)); }
 /* Título minimalista «PARLAY DE HOY»: letra fina y espaciada, gris con filo blanco */
 .arena .mtitle text { font-family: "SF Pro Display", "Helvetica Neue", -apple-system, "Segoe UI", system-ui, sans-serif; font-size: 21px; font-weight: 200; letter-spacing: .2em; }
-.arena .mtitle .mt-edge { fill: #fff; }
+.arena .mtitle .mt-edge { fill: #03123d; opacity: .35; }
 .arena .mlive { animation: mlive 1.4s ease-in-out infinite; }
 @keyframes mlive { 50% { opacity: .45; } }
 .core-tag { position: absolute; left: 50%; bottom: calc(172px + var(--safe-bottom)); transform: translateX(-50%); font-size: 10px; font-weight: 800; letter-spacing: .12em; color: #cfd3ff; background: rgba(20, 24, 70, .75); border: 1px solid rgba(140, 150, 255, .35); padding: 3px 10px; border-radius: 99px; white-space: nowrap; pointer-events: none; }
@@ -731,7 +733,7 @@ html, body { touch-action: pan-x pan-y; overscroll-behavior: none; -webkit-text-
 @keyframes fgrid { from { transform: translateY(0); } to { transform: translateY(310px); } }
 .arena .fhz { animation: fhz 3.2s ease-in-out infinite alternate; } .arena .fhz-glow { animation: fhz 4.4s ease-in-out infinite alternate; }
 @keyframes fhz { from { opacity: .55; } to { opacity: 1; } }
-body:has(.arena.core2) { background: #f6f8fb; }
+body:has(.arena.core2) { background: #0a2a86; }
 
 /* Título futurista «PARLAY DE HOY»: doble trazo de neón, corriente alrededor y rayos que bajan al regalo */
 .arena .ftitle .ft-glow2 { opacity: .16; }
@@ -783,7 +785,7 @@ body:has(.arena.core2) { background: #f6f8fb; }
 .arena .ai .ai-scanline { animation: ai-scan 6.5s linear infinite; }
 @keyframes ai-scan { from { transform: translateY(0); } to { transform: translateY(420px); } }
 .arena .ai .ai-hexes { opacity: .5; }
-.arena .ai .ai-label { font-size: 6.4px; font-weight: 800; letter-spacing: .32em; fill: #8a93a4; opacity: .9; }
+.arena .ai .ai-label { font-size: 6.4px; font-weight: 800; letter-spacing: .32em; fill: #cfe0ff; opacity: .8; }
 .arena .ftitle .ft-hollow { opacity: .92; }
 .arena .ftitle .ft-pulse { animation: ft-pulse 2.8s linear infinite; opacity: .9; }
 @keyframes ft-pulse { to { stroke-dashoffset: -24; } }
@@ -1059,6 +1061,7 @@ body:has(#view .arena) .nova-btn.nova-float, body.nova-open .nova-btn.nova-float
 .nova-orb { overflow: visible; background: #fff; box-shadow: 0 0 0 1px rgba(255,255,255,.9), 0 10px 24px -6px rgba(30,45,80,.35), 0 0 0 3px rgba(95,224,255,.25); }
 .nova-orb svg.nova-face { width: 100%; height: 100%; border-radius: 50%; filter: none; display: block; }
 .nova-tag { font-weight: 300; letter-spacing: .3em; font-size: 10.5px; color: #5d6575; text-shadow: none; }
+.arena .nova-tag { color: #fff; }
 .nv-logo { overflow: hidden; padding: 0; background: #fff; box-shadow: 0 4px 12px rgba(30,45,80,.2); }
 .nv-logo svg.nova-face { width: 100%; height: 100%; }
 
@@ -1082,15 +1085,15 @@ body:has(#view .arena) .nova-btn.nova-float, body.nova-open .nova-btn.nova-float
     linear-gradient(180deg, #f8f9fb, #eef1f6);
   background-attachment: fixed;
 }
-:root[data-theme="light"] .topbar, :root[data-theme="light"] .tabbar {
+:root[data-theme="light"] body:not(:has(.arena)) .topbar, :root[data-theme="light"] body:not(:has(.arena)) .tabbar {
   background: rgba(255,255,255,.58); border-color: rgba(20,30,50,.06);
   -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%);
 }
-:root[data-theme="light"] .tabbar a.active { color: var(--text); }
+:root[data-theme="light"] body:not(:has(.arena)) .tabbar a.active { color: var(--text); }
 :root[data-theme="light"] .tabbar .ti svg { filter: drop-shadow(0 2px 3px rgba(30,45,80,.18)); }
 :root[data-theme="light"] .tabbar a.active .ti svg { filter: drop-shadow(0 3px 6px rgba(30,45,80,.28)); }
 /* Las ventanas: cristal blanco con filo de luz arriba y sombra suave debajo (efecto 3D flotante) */
-:root[data-theme="light"] :is(.panel, .kpi, .row, .leg, .seg, .empty, .odds-hero, .icon-btn, .field input, .field select, .sheet, .scanner, .notice, .btn:not(.btn-primary)) {
+:root[data-theme="light"] :is(.panel, .kpi, .row, .leg, .seg, .empty, .odds-hero, body:not(:has(.arena)) .icon-btn, .field input, .field select, .sheet, .scanner, .notice, .btn:not(.btn-primary)) {
   background: var(--surface); border: 1px solid var(--glass-edge); box-shadow: var(--shadow);
 }
 /* Desenfoque real solo en las ventanas grandes: en filas de listas largas pesaría al desplazar en el iPhone */
