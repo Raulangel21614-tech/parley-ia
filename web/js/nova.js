@@ -56,7 +56,7 @@ function ensurePanel() {
     const bar = e.target.closest(".ng-bar");
     if (bar) sfx("bar", +bar.dataset.r);
     else if (e.target.closest(".nv-res, .nv-gt")) sfx("open");
-    else if (e.target.closest("button, .nv-hit")) sfx("tap");
+    else if (e.target.closest("button")) sfx("tap");
   });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && panel.classList.contains("on")) closeNova(); });
   let t = 0;
