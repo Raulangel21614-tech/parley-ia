@@ -85,8 +85,8 @@ function calChart(bins) {
     <line x1="${x(0)}" y1="${yv(0)}" x2="${x(1)}" y2="${yv(1)}" stroke="currentColor" stroke-opacity=".25" stroke-dasharray="4 4"/>
     <line x1="${x(0)}" y1="${yv(0)}" x2="${x(1)}" y2="${yv(0)}" stroke="currentColor" stroke-opacity=".2"/>
     <line x1="${x(0)}" y1="${yv(0)}" x2="${x(0)}" y2="${yv(1)}" stroke="currentColor" stroke-opacity=".2"/>
-    <polyline fill="none" stroke="var(--accent)" stroke-width="2.5" points="${used.map((b) => `${x(b.meanP)},${yv(b.freq)}`).join(" ")}"/>
-    ${used.map((b) => `<circle cx="${x(b.meanP)}" cy="${yv(b.freq)}" r="${3 + Math.min(6, Math.sqrt(b.n))}" fill="var(--accent)" fill-opacity=".85"><title>${pct(b.meanP, 0)} ${L("estimado", "estimated")} → ${pct(b.freq, 0)} ${L("real", "actual")} (n=${b.n})</title></circle>`).join("")}
+    <polyline class="cal-line" pathLength="1" fill="none" stroke="var(--accent)" stroke-width="2.5" points="${used.map((b) => `${x(b.meanP)},${yv(b.freq)}`).join(" ")}"/>
+    ${used.map((b, i) => `<circle class="cal-dot" style="--i:${i}" cx="${x(b.meanP)}" cy="${yv(b.freq)}" r="${3 + Math.min(6, Math.sqrt(b.n))}" fill="var(--accent)" fill-opacity=".85"><title>${pct(b.meanP, 0)} ${L("estimado", "estimated")} → ${pct(b.freq, 0)} ${L("real", "actual")} (n=${b.n})</title></circle>`).join("")}
     <text x="${x(0)}" y="${H - 8}" font-size="10" fill="currentColor" opacity=".6">0%</text><text x="${x(1) - 22}" y="${H - 8}" font-size="10" fill="currentColor" opacity=".6">100%</text>
   </svg><div class="faint" style="font-size:11px">${L("Línea discontinua = calibración perfecta. Tamaño del punto = nº de casos.", "Dashed line = perfect calibration. Dot size = number of cases.")}</div></div>`;
 }

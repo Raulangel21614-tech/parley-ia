@@ -73,7 +73,7 @@ def test_frontend_queries_match_schema(fake):
                  f"predictions?select={cols},explanation,sources,rules_text,light_reasons&parlay_id=eq.00000000-0000-0000-0000-000000000000&order=leg_index",
                  f"predictions?select={cols}&kind=eq.live&created_at=gte.{since}&order=created_at.desc&limit=50",
                  "candidates?select=run_id,run_at&order=run_at.desc&limit=1",
-                 "candidates?select=*&run_id=eq.00000000-0000-0000-0000-000000000000&order=ev_per_contract.desc.nullslast&limit=500",
+                 f"candidates?select=*&run_at=eq.{since}&order=ev_per_contract.desc.nullslast&limit=500",
                  f"predictions?select={cols}&kind=in.(parlay_leg,live)&result=not.is.null&order=settled_at.desc&limit=1000",
                  "parlays?select=id,created_at,target_date,status,combined_decimal,joint_prob&order=created_at.desc&limit=400",
                  "model_metrics?select=*&order=evaluated_at.desc&limit=200",

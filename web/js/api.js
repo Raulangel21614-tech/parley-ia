@@ -102,9 +102,9 @@ export async function getLive() {
  *  Lo usa el anillo del regalo mientras aún no hay parlay. Petición pequeña: solo la columna «sport». */
 export async function getAnalyzedSports() {
   if (fixtureMode) return [...new Set(fixtures.candidates.rows.map((r) => r.sport))];
-  const last = await rest("candidates?select=run_id&order=run_at.desc&limit=1");
+  const last = await rest("candidates?select=run_at&order=run_at.desc&limit=1");
   if (!last?.length) return [];
-  const rows = await rest(`candidates?select=sport&run_id=eq.${encodeURIComponent(last[0].run_id)}&light=neq.red&limit=500`);
+  const rows = await rest(`candidates?select=sport&run_at=eq.${encodeURIComponent(last[0].run_at)}&light=neq.red&limit=500`);
   return [...new Set((rows || []).map((r) => r.sport).filter(Boolean))];
 }
 
@@ -112,10 +112,12 @@ export async function getLatestCandidates() {
   if (fixtureMode) return fixtures.candidates;
   const last = await rest("candidates?select=run_id,run_at&order=run_at.desc&limit=1");
   if (!last?.length) return { run_at: null, rows: [] };
-  const run = encodeURIComponent(last[0].run_id);
-  const rows = await rest(`candidates?select=*&run_id=eq.${run}&order=ev_per_contract.desc.nullslast&limit=500`);
+  // Se filtra por run_at (con índice; toda una ejecución se guarda con la misma hora). Por run_id, sin índice,
+  // la tabla de 30 días superaba el tiempo límite de Supabase y Análisis se quedaba vacío.
+  const run = encodeURIComponent(last[0].run_at);
+  const rows = await rest(`candidates?select=*&run_at=eq.${run}&order=ev_per_contract.desc.nullslast&limit=500`);
   // Recuento completo (Supabase devuelve como máximo 1000 filas por petición): solo la columna del semáforo
-  const lights = await restAll(`candidates?select=light&run_id=eq.${run}&order=id`);
+  const lights = await restAll(`candidates?select=light&run_at=eq.${run}&order=id`);
   const counts = { green: 0, yellow: 0, red: 0 };
   lights.forEach((r) => { if (counts[r.light] != null) counts[r.light]++; });
   return { run_at: last[0].run_at, rows: rows || [], total: lights.length, counts };

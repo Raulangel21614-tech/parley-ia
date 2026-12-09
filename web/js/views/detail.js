@@ -15,7 +15,7 @@ function spark(form) {
   const max = Math.max(...vals, line) * 1.15 || 1;
   return `<div class="spark">
     <div class="line" style="bottom:${(line / max) * 100}%"><span>${L("Línea", "Line")} ${esc(line)}</span></div>
-    ${vals.map((v) => `<div class="bar ${v > line ? "hit" : "miss"}" style="height:${(v / max) * 100}%"><b>${esc(v)}</b></div>`).join("")}
+    ${vals.map((v, i) => `<div class="bar ${v > line ? "hit" : "miss"}" style="height:${(v / max) * 100}%;--i:${i}"><b>${esc(v)}</b></div>`).join("")}
   </div><div class="faint" style="font-size:11px">${L(`Últimos ${vals.length} partidos (más antiguo → más reciente)`, `Last ${vals.length} games (oldest → newest)`)}</div>`;
 }
 

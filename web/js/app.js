@@ -11,6 +11,7 @@ import { renderStats } from "./views/stats.js";
 import { renderSettings } from "./views/settings.js";
 import { ensureUnlocked, relock, askSettingsPin, settingsUnlocked, relockSettings } from "./lock.js";
 import * as music from "./music.js";
+import { tap } from "./tap.js";
 import { L, applyStaticTexts } from "./i18n.js";
 
 const view = document.getElementById("view");
@@ -61,6 +62,7 @@ async function route(silent = false) {
   document.querySelectorAll("[data-nav]").forEach((a) => a.classList.toggle("active", a.dataset.nav === nav));
   const token = ++renderToken;
   const keepY = scroller.scrollTop;
+  view.classList.toggle("quiet", silent);  // la recarga de cada minuto no repite las animaciones de entrada
   if (!silent) view.innerHTML = `<div class="skeleton"></div><div class="skeleton"></div>`;
   try {
     await fn(view, arg, () => token === renderToken);
@@ -125,6 +127,7 @@ async function boot() {
   applyStaticTexts();
   ensureUnlocked();
   setupMusic();
+  document.addEventListener("pointerdown", tap, { capture: true, passive: true });
   const params = new URLSearchParams(location.search);
   if (params.get("fixture") === "1") {
     await enableFixtureMode();
