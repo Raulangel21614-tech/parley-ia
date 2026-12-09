@@ -243,3 +243,29 @@ def test_visuals_real_logos_only():
     assert visuals(e, bundle, "team") == {}
     bundle["teams"]["H"]["logo_url"] = None
     assert visuals(e, bundle, "game") == {}          # sin escudos reales no se añade nada
+
+
+def _qb(attempts_by_game, seed=5):
+    r = np.random.default_rng(seed)
+    out = []
+    for i, att in enumerate(attempts_by_game):
+        yds = float(sum(r.random() < 0.65 and r.gamma(2, 5.5) or 0 for _ in range(att)))   # ~7 yardas por intento (65 % completos × 11)
+        out.append({"player_id": "qb", "event_id": f"q{i}", "team_id": "T", "opponent_id": "O", "league": "nfl",
+                    "game_time": (NOW - timedelta(days=7 * (len(attempts_by_game) - i))).isoformat(), "minutes": None,
+                    "did_not_play": False, "is_home": i % 2 == 0, "stats": {"pass_yds": yds, "passingAttempts": float(att)}})
+    return out
+
+
+def test_player_model_role_change_backup_becomes_starter():
+    """Suplente (4 intentos por partido) que lleva 3 partidos de titular (34): la proyección sigue al rol actual."""
+    rows = _qb([4, 3, 0, 5, 2, 4, 6, 3, 34, 33, 36])
+    proj = player_model.project("nfl", "qb", "pass_yds", rows, {}, "O", NOW, rng(), 20000, line=150.5)
+    assert any(i.startswith("Cambio de rol") for i in proj.issues)
+    assert 180 < proj.mean < 300            # sin el ajuste la media mezclada sería ~100
+    assert proj.prob_over(150.5) > 0.6
+
+
+def test_player_model_stable_role_has_no_role_flag():
+    rows = _qb([32, 35, 30, 34, 31, 36, 33, 35])
+    proj = player_model.project("nfl", "qb", "pass_yds", rows, {}, "O", NOW, rng(), 20000, line=200.5)
+    assert not any(i.startswith("Cambio de rol") for i in proj.issues)

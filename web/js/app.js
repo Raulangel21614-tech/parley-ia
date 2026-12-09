@@ -20,7 +20,9 @@ const scroller = document.getElementById("scroller") || document.scrollingElemen
 window.__scroller = scroller;
 
 // Tema (oscuro por defecto)
-const theme = localStorage.getItem("theme") || "dark";
+// v43: el diseño blanco (cristal estilo Apple) pasa a ser el normal; se aplica una vez aunque antes se hubiera elegido oscuro
+if (!localStorage.getItem("glass43")) { localStorage.setItem("theme", "light"); localStorage.setItem("glass43", "1"); }
+const theme = localStorage.getItem("theme") || "light";
 document.documentElement.dataset.theme = theme;
 
 const ROUTES = {

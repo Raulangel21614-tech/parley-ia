@@ -25,7 +25,7 @@ const ESPN_PATH = {
   ligamx: "soccer/mex.1", ufc: "mma/ufc",
 };
 const STATUS_COLOR = { live: [1.0, 0.33, 0.42], upcoming: [0.42, 0.78, 1.0], final: [0.72, 0.7, 0.9] };
-const STATUS_HEX = { live: "#ff5468", upcoming: "#6cc7ff", final: "#b8b3e6" };
+const STATUS_HEX = { live: "#f03a52", upcoming: "#2f86d6", final: "#8a84b8" };
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -156,53 +156,53 @@ function statusLine(m, ampm = false) {
 // Demo: el nodo ES la cápsula: los dos escudos enfrentados dentro, marcador o VS en el centro y la hora AM/PM.
 function podLogo(t, x) {
   const ini = esc((t.abbr || "?").slice(0, 3));
-  return `<circle cx="${x}" cy="-5" r="12.5" fill="#0b1440" stroke="#4a63d8" stroke-width=".7"/>
-    <text x="${x}" y="-2.2" text-anchor="middle" font-size="7" font-weight="800" fill="#cfd6ff">${ini}</text>
+  return `<circle cx="${x}" cy="-5" r="12.5" fill="#f1f3f7" stroke="#d7dce5" stroke-width=".7"/>
+    <text x="${x}" y="-2.2" text-anchor="middle" font-size="7" font-weight="800" fill="#5b6475">${ini}</text>
     ${t.logo ? `<image href="${esc(t.logo)}" x="${x - 11}" y="-16" width="22" height="22" preserveAspectRatio="xMidYMid meet" class="mlogo"/>` : ""}`;
 }
 function podMarkup(m) {
   const col = STATUS_HEX[m.status];
   const mid = m.status === "upcoming" || m.hs == null || m.as == null
-    ? `<text y="-2" text-anchor="middle" font-size="9" font-weight="800" fill="#9fb0ff" letter-spacing=".08em">VS</text>`
-    : `<text y="-1" text-anchor="middle" font-size="12.5" font-weight="900" fill="#fff">${esc(`${m.hs}–${m.as}`)}</text>`;
+    ? `<text y="-2" text-anchor="middle" font-size="9" font-weight="800" fill="#9aa2b1" letter-spacing=".08em">VS</text>`
+    : `<text y="-1" text-anchor="middle" font-size="12.5" font-weight="800" fill="#1d2433">${esc(`${m.hs}–${m.as}`)}</text>`;
   const icon = (SPORT_ICON[m.sport] || SPORT_ICON.other || "").replace(/^<svg[^>]*>|<\/svg>$/g, "");
   return `<g class="mcard pod">
       <rect class="pod-halo" x="-55" y="-29" width="110" height="58" rx="29" fill="none" stroke="${col}" stroke-width="5" opacity=".18"/>
-      <rect x="-52" y="-26" width="104" height="52" rx="26" fill="#060a24" fill-opacity=".9" stroke="${col}" stroke-width="1.4"/>
+      <rect x="-52" y="-26" width="104" height="52" rx="26" fill="#ffffff" fill-opacity=".82" stroke="${col}" stroke-width="1" stroke-opacity=".7"/>
       <rect x="-52" y="-26" width="104" height="52" rx="26" fill="url(#mcard-sheen)"/>
-      <rect class="pod-scan" x="-49" y="-23" width="98" height="46" rx="23" fill="none" stroke="#bfe4ff" stroke-width=".6" stroke-dasharray="14 160" opacity=".8"/>
+      <rect class="pod-scan" x="-49" y="-23" width="98" height="46" rx="23" fill="none" stroke="#b6c2d6" stroke-width=".6" stroke-dasharray="14 160" opacity=".8"/>
       ${podLogo(m.home, -30)}
       ${podLogo(m.away, 30)}
       ${mid}
       <text y="17.5" text-anchor="middle" font-size="7" font-weight="800" fill="${col}" letter-spacing=".04em" class="${m.status === "live" ? "mlive" : ""}">${esc(statusLine(m, true))}</text>
-      <circle cx="0" cy="-26" r="6.5" fill="#060a24" stroke="${col}" stroke-width=".9"/>
+      <circle cx="0" cy="-26" r="6.5" fill="#ffffff" stroke="${col}" stroke-width=".9"/>
       <svg x="-4.3" y="-30.3" width="8.6" height="8.6" viewBox="0 0 32 32">${icon}</svg>
     </g>`;
 }
 
 function logoMarkup(t, x) {
   const ini = esc((t.abbr || "?").slice(0, 3));
-  return `<circle cx="${x}" cy="-8" r="9.5" fill="#1a2152" stroke="#3b4690" stroke-width=".6"/>
-    <text x="${x}" y="-5.3" text-anchor="middle" font-size="6.5" font-weight="800" fill="#cfd6ff">${ini}</text>
+  return `<circle cx="${x}" cy="-8" r="9.5" fill="#f1f3f7" stroke="#d7dce5" stroke-width=".6"/>
+    <text x="${x}" y="-5.3" text-anchor="middle" font-size="6.5" font-weight="800" fill="#5b6475">${ini}</text>
     ${t.logo ? `<image href="${esc(t.logo)}" x="${x - 9.5}" y="-17.5" width="19" height="19" preserveAspectRatio="xMidYMid meet" class="mlogo"/>` : ""}`;
 }
 
 function cardMarkup(m) {
   const col = STATUS_HEX[m.status];
-  const score = m.status === "upcoming" || m.hs == null || m.as == null ? `<text y="-3" text-anchor="middle" font-size="10" font-weight="800" fill="#9aa4e8">VS</text>`
-    : `<text y="-2" text-anchor="middle" font-size="13.5" font-weight="900" fill="#fff">${esc(m.home.abbr && m.away.abbr ? `${m.hs} – ${m.as}` : `${m.hs}-${m.as}`)}</text>`;
+  const score = m.status === "upcoming" || m.hs == null || m.as == null ? `<text y="-3" text-anchor="middle" font-size="10" font-weight="800" fill="#9aa2b1">VS</text>`
+    : `<text y="-2" text-anchor="middle" font-size="13.5" font-weight="800" fill="#1d2433">${esc(m.home.abbr && m.away.abbr ? `${m.hs} – ${m.as}` : `${m.hs}-${m.as}`)}</text>`;
   const icon = (SPORT_ICON[m.sport] || SPORT_ICON.other || "").replace(/^<svg[^>]*>|<\/svg>$/g, "");
   return `<line class="mstem" x1="0" y1="0" x2="0" y2="0" stroke="${col}"/>
     <g class="mcard">
-      <rect x="-52" y="-23" width="104" height="46" rx="12" fill="#090d2a" fill-opacity=".93" stroke="${col}" stroke-width="1.3"/>
+      <rect x="-52" y="-23" width="104" height="46" rx="12" fill="#ffffff" fill-opacity=".84" stroke="${col}" stroke-width="1" stroke-opacity=".7"/>
       <rect x="-52" y="-23" width="104" height="46" rx="12" fill="url(#mcard-sheen)"/>
       ${logoMarkup(m.home, -36)}
       ${logoMarkup(m.away, 36)}
-      <text x="-36" y="15" text-anchor="middle" font-size="7.6" font-weight="800" fill="#e8ebff">${esc(m.home.abbr)}</text>
-      <text x="36" y="15" text-anchor="middle" font-size="7.6" font-weight="800" fill="#e8ebff">${esc(m.away.abbr)}</text>
+      <text x="-36" y="15" text-anchor="middle" font-size="7.6" font-weight="800" fill="#3a4252">${esc(m.home.abbr)}</text>
+      <text x="36" y="15" text-anchor="middle" font-size="7.6" font-weight="800" fill="#3a4252">${esc(m.away.abbr)}</text>
       ${score}
       <text y="12.5" text-anchor="middle" font-size="6.4" font-weight="800" fill="${col}" class="${m.status === "live" ? "mlive" : ""}">${esc(statusLine(m))}</text>
-      <circle cx="0" cy="-23" r="7.5" fill="#090d2a" stroke="${col}" stroke-width="1"/>
+      <circle cx="0" cy="-23" r="7.5" fill="#ffffff" stroke="${col}" stroke-width="1"/>
       <svg x="-5" y="-28" width="10" height="10" viewBox="0 0 32 32">${icon}</svg>
     </g>`;
 }

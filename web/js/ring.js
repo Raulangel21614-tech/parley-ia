@@ -204,8 +204,8 @@ void main() {
   float e = length(v_q);
   float h2 = length((v_q - vec2(0.0, 0.05)) / vec2(0.34, 0.29));
   float hole = length(v_q * vec2(1.0, 0.96) - vec2(0.0, -0.08)) ;
-  float a = 0.9 * (1.0 - smoothstep(0.72, 1.0, e));
-  vec3 c = mix(vec3(0.012, 0.016, 0.07), vec3(0.04, 0.05, 0.2), smoothstep(0.15, 0.75, e));
+  float a = 0.94 * (1.0 - smoothstep(0.8, 1.0, e));   // borde más definido sobre el fondo blanco
+  vec3 c = mix(vec3(0.03, 0.05, 0.2), vec3(0.1, 0.14, 0.46), smoothstep(0.15, 0.75, e));   // zafiro, no negro: se funde limpio con el blanco
   float halo = exp(-pow((e - 0.66) / 0.16, 2.0)) * (0.22 + 0.25 * u_boost);
   c += vec3(0.35, 0.3, 1.0) * halo;
   c *= mix(0.55, 1.0, smoothstep(0.18, 0.36, hole));

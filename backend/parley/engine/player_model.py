@@ -28,6 +28,10 @@ STAT_LABEL = {"pts": "Puntos", "reb": "Rebotes", "ast": "Asistencias", "3pm": "T
               "td": "Touchdowns", "so": "Ponches", "h": "Hits"}
 
 MIN_GAMES = {"nba": 8, "nfl": 4, "mlb": 8}
+# NFL: volumen de uso que genera cada estadística (intentos de pase, objetivos, acarreos; columnas de ESPN)
+USAGE_KEY = {"pass_yds": "passingAttempts", "rec": "receivingTargets", "rec_yds": "receivingTargets", "rush_yds": "rushingAttempts"}
+ROLE_RECENT = 3            # partidos que definen el rol actual
+ROLE_RATIO = (0.67, 1.5)   # fuera de este rango (uso reciente / uso anterior) se considera cambio de rol
 MAX_MINUTES_CV = 0.30      # minutos demasiado inestables -> no recomendable
 SHRINK_GAMES = 8           # peso del prior (en partidos equivalentes)
 DECAY_GAMES = 12           # vida media en partidos
@@ -135,6 +139,25 @@ def project(league: str, player_id: str, stat: str, history: list[dict], opp_tab
         eff = np.sum(wts)
         base = (eff * mean_recent + SHRINK_GAMES * mean_prior) / (eff + SHRINK_GAMES)
         m_mean = m_cv = None
+    # Cambio de rol (NFL): si el uso reciente (intentos, objetivos, acarreos) cambió mucho respecto a antes,
+    # la media histórica mezcla dos papeles distintos (p. ej. suplente que pasa a titular). Se proyecta
+    # eficiencia por uso × uso del rol actual, y la masa en cero solo con partidos de ese rol.
+    role_rows = None
+    ukey = USAGE_KEY.get(stat) if league == "nfl" else None
+    if ukey and not per_min and k >= ROLE_RECENT + 3:
+        use = np.array([float((r["stats"] or {}).get(ukey) or 0.0) for r in rows])
+        u_recent = float(use[-ROLE_RECENT:].mean())
+        u_before = float(np.average(use[:-ROLE_RECENT], weights=wts[:-ROLE_RECENT]))
+        if u_before > 0 and u_recent > 0 and not (ROLE_RATIO[0] <= u_recent / u_before <= ROLE_RATIO[1]):
+            has = use > 0
+            eff_recent = np.sum(wts[has] * vals[has]) / np.sum(wts[has] * use[has])
+            eff_season = np.sum(vals[has]) / np.sum(use[has])
+            eff = (np.sum(wts[has]) * eff_recent + SHRINK_GAMES * eff_season) / (np.sum(wts[has]) + SHRINK_GAMES)
+            base = float(eff * u_recent)   # el rol anterior ya no describe al jugador: uso = el de los últimos partidos
+            role_rows = use >= 0.5 * u_recent
+            label = {"passingAttempts": "intentos de pase", "receivingTargets": "objetivos", "rushingAttempts": "acarreos"}[ukey]
+            issues.append(f"Cambio de rol: {u_recent:.1f} {label} por partido en los últimos {ROLE_RECENT} frente a "
+                          f"{u_before:.1f} antes; proyección ajustada al rol actual")
     opp = opp_table.get(opp_id, 1.0) if opp_id else 1.0
     if per_min:
         sim_min = np.clip(rng.normal(m_mean, max(m_sd, 1.0), size=n), 0, 48)
@@ -144,8 +167,9 @@ def project(league: str, player_id: str, stat: str, history: list[dict], opp_tab
         mean_s = np.full(n, base * opp)
         mean_value = float(base * opp)
     if stat in YARD_STATS:
-        zero_share = float(np.mean(vals <= 0))
-        pos = vals[vals > 0]
+        ref = vals[role_rows] if role_rows is not None and role_rows.sum() >= 3 else vals
+        zero_share = float(np.mean(ref <= 0))
+        pos = ref[ref > 0]
         cv = float(np.clip(pos.std(ddof=1) / pos.mean(), 0.25, 1.2)) if len(pos) > 3 and pos.mean() > 0 else 0.6
         shape = 1 / cv ** 2
         cond_mean = np.maximum(mean_s / max(1 - zero_share, 0.05), 0.1)

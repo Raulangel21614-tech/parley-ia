@@ -30,7 +30,7 @@ function head(p, t, hair) {
 }
 
 // ---------- extremidades (articulación en 0,0, hacia abajo)
-const thigh = (p, cloth, back) => `<path d="M-5-1C-6 9-4.6 19-3.6 26L3.6 26C4.6 18 6 8 5-1Z" fill="url(#${p}-lb)"/>${cloth ? `<path d="M-5.8-2L5.8-2L5.4 ${cloth.len}L-4.8 ${cloth.len}Z" fill="${cloth.fill}"/>` : ""}`;
+const thigh = (p, cloth, back) => `<path d="M-5-1C-6 9-4.6 19-3.6 26L3.6 26C4.6 18 6 8 5-1Z" fill="url(#${p}-lb)"/>${cloth ? `<path d="M-5.8-2L5.8-2L5.4 ${cloth.len}L-4.8 ${cloth.len}Z" fill="${cloth.fill}"/><path d="M-5.8-2L5.8-2L5.4 ${cloth.len}L-4.8 ${cloth.len}Z" fill="url(#vol)"/>` : ""}`;
 const shin = (p, sock, shoe, bare) => `<path d="M-3.6 0C-4 10-2.6 18-2.4 24L2.4 24C2.8 16 4 8 3.6 0Z" fill="url(#${p}-lb)"/>
   ${sock ? `<path d="M-3.3 ${sock.from}L3.4 ${sock.from}L2.5 24L-2.5 24Z" fill="${sock.fill}"/>` : ""}
   ${bare ? `<path d="M-3 22.5L6 22.5Q9.5 23.4 9.5 26L-3.4 26Z" fill="url(#${p}-lb)"/>`
@@ -51,7 +51,10 @@ function figure(p, t, o) {
     <g filter="url(#dim)">${arm("b", 1, -86, p, o)}${leg("b", 0, -52, p, o)}</g>
     <path d="M.4-94L5.6-94L6.4-86L-.4-86Z" fill="url(#${p}-lb)"/>
     <path d="${TORSO}" fill="${o.shirt}"/>${o.torsoDetail || ""}
-    <path d="${TORSO}" fill="url(#shine)"/>
+    <path d="${TORSO}" fill="url(#shine)"/><path d="${TORSO}" fill="url(#vol)"/>
+    <path d="M-6.4-62Q0-59.6 7.4-62M-5.6-74Q0-72.4 6.6-75" stroke="#000" stroke-opacity=".1" stroke-width=".7" fill="none"/>
+    <path d="M.2-89.6L6.4-89.6L6-87Q3.2-85.4.4-87Z" fill="#000" opacity=".22"/>
+    <path d="M-3.4-89.4Q2.4-85.6 7.6-89.4" stroke="#000" stroke-opacity=".28" stroke-width="1.1" fill="none"/>
     ${leg("f", 0, -52, p, o)}
     <g transform="translate(3.2 -101) scale(.82)"><g class="head">${head(p, t, o.hairColor)}${o.hair}</g></g>
     ${arm("f", 1, -86, p, o)}
@@ -95,6 +98,7 @@ const RUNNERS = [
 function runnerSvg(r) {
   const t = TONES[r.tone];
   return `<g class="runner" data-id="${r.id}"${r.lane >= 356 ? ` data-front="1"` : ""} transform="translate(0 ${r.lane})"><g class="mover mv-${r.id}"><g class="facer fc-${r.id}"><g transform="scale(${r.scale})">
+    <ellipse cx="3" cy="1.5" rx="15" ry="3" fill="url(#footsh)"/>
     <g class="run run-${r.id}">${figure(r.id, t, r.o)}</g></g></g></g></g>`;
 }
 
@@ -154,6 +158,8 @@ const giftSvg = `
   <g class="sparks">${sparkles}</g>`;
 
 const DEFS = `<defs>${RING_DEFS}
+  <linearGradient id="vol" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".32"/><stop offset=".35" stop-color="#000" stop-opacity="0"/><stop offset=".68" stop-color="#fff" stop-opacity=".16"/><stop offset="1" stop-color="#000" stop-opacity=".22"/></linearGradient>
+  <radialGradient id="footsh"><stop offset="0" stop-color="#1d2433" stop-opacity=".32"/><stop offset="1" stop-color="#1d2433" stop-opacity="0"/></radialGradient>
   <filter id="dim"><feComponentTransfer><feFuncR type="linear" slope=".72"/><feFuncG type="linear" slope=".72"/><feFuncB type="linear" slope=".72"/></feComponentTransfer></filter>
   <linearGradient id="shine" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".25"/></linearGradient>
   <radialGradient id="ballsh" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#fff" stop-opacity=".25"/><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".4"/></radialGradient>
@@ -186,12 +192,18 @@ const DEFS = `<defs>${RING_DEFS}
 import { L } from "./i18n.js";
 import { RING_DEFS, RING_BACK, RING_FRONT, RING_ORBS, GIFT_HALO, runRingObjects, mountRing, RING2 } from "./ring.js";
 import { startCore } from "./core.js";
-import { futureTitle, runTitleFx } from "./title.js";
+import { runTitleFx } from "./title.js";
 import { mountNova } from "./nova.js";
 // Núcleo 3D con nodos de partidos de Kalshi (aprobado: es la pantalla principal). "demo" = igual con la etiqueta DEMO.
 let arenaMode = "v2";
 export function setArenaMode(m) { arenaMode = m === "demo" ? "demo" : m === "v1" ? "v1" : "v2"; }
 const TITLE = L("Parlay de hoy", "Today's Parlay");
+// Título minimalista: letra fina y espaciada, gris con un filo blanco (como los títulos de Apple)
+const minimalTitle = (text, cx, y) => `<g class="mtitle" aria-hidden="true">
+  <defs><linearGradient id="mt-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#5d6575"/><stop offset=".55" stop-color="#8b93a3"/><stop offset="1" stop-color="#b4bbc8"/></linearGradient></defs>
+  <text x="${cx}" y="${y + 0.7}" text-anchor="middle" class="mt-edge">${text.toUpperCase()}</text>
+  <text x="${cx}" y="${y}" text-anchor="middle" fill="url(#mt-fill)">${text.toUpperCase()}</text>
+  <path d="M${cx - 22} ${y + 9}H${cx + 22}" stroke="#c4cad5" stroke-width=".6" stroke-linecap="round"/></g>`;
 const TITLE_Y = 150;          // línea base del título (coordenadas del SVG)
 const WORK_LANE = 374;        // los de atrás pasan delante del regalo para ayudar
 const GIFT_TOP = 240;         // por aquí sale la escalera del regalo
@@ -709,14 +721,14 @@ const AI_BG = (() => {
   for (let i = 0; i < 9; i++) hlines += `<path class="fgrid-h" style="--d:${(-i * 0.5).toFixed(2)}s" d="M-400 ${HZ}H740"/>`;
   return `<g class="future ai" aria-hidden="true">
     <defs>
-      <linearGradient id="aisky" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="-160" y2="${HZ}"><stop offset="0" stop-color="#000208"/><stop offset=".5" stop-color="#030a26"/><stop offset=".85" stop-color="#0a1448"/><stop offset="1" stop-color="#1b1464"/></linearGradient>
-      <linearGradient id="aifloor" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${HZ}" y2="760"><stop offset="0" stop-color="#0f1658"/><stop offset=".3" stop-color="#060a2e"/><stop offset="1" stop-color="#01030d"/></linearGradient>
-      <radialGradient id="aicore" cx="${CX}" cy="${CY}" r="190" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#2a5cff" stop-opacity=".28"/><stop offset=".55" stop-color="#3b2aff" stop-opacity=".1"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
-      <linearGradient id="aisweep" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#5fd2ff" stop-opacity="0"/><stop offset="1" stop-color="#5fd2ff" stop-opacity=".35"/></linearGradient>
-      <linearGradient id="aiscan" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#7fdcff" stop-opacity="0"/><stop offset=".5" stop-color="#7fdcff" stop-opacity=".22"/><stop offset="1" stop-color="#7fdcff" stop-opacity="0"/></linearGradient>
-      <linearGradient id="aigrid" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${HZ}" y2="760"><stop offset="0" stop-color="#5f8cff" stop-opacity=".06"/><stop offset=".2" stop-color="#5f8cff" stop-opacity=".5"/><stop offset="1" stop-color="#8a7dff" stop-opacity=".75"/></linearGradient>
-      <linearGradient id="aihz" x1="0" x2="1"><stop offset="0" stop-color="#22b8ff" stop-opacity="0"/><stop offset=".3" stop-color="#5fd0ff"/><stop offset=".5" stop-color="#e2f4ff"/><stop offset=".7" stop-color="#5fd0ff"/><stop offset="1" stop-color="#22b8ff" stop-opacity="0"/></linearGradient>
-      <pattern id="aihex" width="18" height="31.2" patternUnits="userSpaceOnUse"><path d="M9 0L18 5.2V15.6L9 20.8L0 15.6V5.2ZM9 20.8V31.2" fill="none" stroke="#3d5cff" stroke-width=".4" opacity=".35"/></pattern>
+      <linearGradient id="aisky" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="-160" y2="${HZ}"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#f6f8fb"/><stop offset=".85" stop-color="#eceff5"/><stop offset="1" stop-color="#e2e7ef"/></linearGradient>
+      <linearGradient id="aifloor" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${HZ}" y2="760"><stop offset="0" stop-color="#e6eaf1"/><stop offset=".3" stop-color="#f1f3f7"/><stop offset="1" stop-color="#fbfcfd"/></linearGradient>
+      <radialGradient id="aicore" cx="${CX}" cy="${CY}" r="190" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#9db4e6" stop-opacity=".22"/><stop offset=".55" stop-color="#b9b3ea" stop-opacity=".08"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+      <linearGradient id="aisweep" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#8fa6d4" stop-opacity="0"/><stop offset="1" stop-color="#8fa6d4" stop-opacity=".16"/></linearGradient>
+      <linearGradient id="aiscan" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#c3cde0" stop-opacity="0"/><stop offset=".5" stop-color="#c3cde0" stop-opacity=".18"/><stop offset="1" stop-color="#c3cde0" stop-opacity="0"/></linearGradient>
+      <linearGradient id="aigrid" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${HZ}" y2="760"><stop offset="0" stop-color="#9aa8c2" stop-opacity=".05"/><stop offset=".2" stop-color="#9aa8c2" stop-opacity=".32"/><stop offset="1" stop-color="#8d98b3" stop-opacity=".5"/></linearGradient>
+      <linearGradient id="aihz" x1="0" x2="1"><stop offset="0" stop-color="#b8c2d3" stop-opacity="0"/><stop offset=".3" stop-color="#b8c2d3"/><stop offset=".5" stop-color="#8e99ad"/><stop offset=".7" stop-color="#b8c2d3"/><stop offset="1" stop-color="#b8c2d3" stop-opacity="0"/></linearGradient>
+      <pattern id="aihex" width="18" height="31.2" patternUnits="userSpaceOnUse"><path d="M9 0L18 5.2V15.6L9 20.8L0 15.6V5.2ZM9 20.8V31.2" fill="none" stroke="#c2cbdb" stroke-width=".4" opacity=".45"/></pattern>
       <clipPath id="aifloor-clip" clipPathUnits="userSpaceOnUse"><rect x="-400" y="${HZ}" width="1140" height="320"/></clipPath>
     </defs>
     <rect x="-400" y="-200" width="1140" height="${HZ + 200}" fill="url(#aisky)"/>
@@ -724,19 +736,19 @@ const AI_BG = (() => {
     <g class="fstars">${stars}</g>
     <circle cx="${CX}" cy="${CY}" r="190" fill="url(#aicore)"/>
     <g class="ai-hud" fill="none">
-      <ellipse cx="${CX}" cy="${CY}" rx="158" ry="79" stroke="#4e7dff" stroke-width=".6" opacity=".55"/>
-      <path d="${ticks}" stroke="#6fbfff" stroke-width=".7" opacity=".6"/>
-      <ellipse cx="${CX}" cy="${CY}" rx="182" ry="91" stroke="#3b58d8" stroke-width=".5" stroke-dasharray="2 5" opacity=".5"/>
-      <g class="ai-rot"><path d="${arc(172, -2.6, -1.4)}M${arc(172, 0.4, 1.3).slice(1)}" stroke="#7fd6ff" stroke-width="2" opacity=".75"/></g>
-      <g class="ai-rot rev"><path d="${arc(150, -0.9, 0.2)}M${arc(150, 2.0, 3.1).slice(1)}" stroke="#a78bff" stroke-width="1.4" opacity=".7"/></g>
+      <ellipse cx="${CX}" cy="${CY}" rx="158" ry="79" stroke="#a9b6cc" stroke-width=".6" opacity=".7"/>
+      <path d="${ticks}" stroke="#b3bed0" stroke-width=".7" opacity=".7"/>
+      <ellipse cx="${CX}" cy="${CY}" rx="182" ry="91" stroke="#bcc6d6" stroke-width=".5" stroke-dasharray="2 5" opacity=".7"/>
+      <g class="ai-rot"><path d="${arc(172, -2.6, -1.4)}M${arc(172, 0.4, 1.3).slice(1)}" stroke="#8d9cb8" stroke-width="1.6" opacity=".55"/></g>
+      <g class="ai-rot rev"><path d="${arc(150, -0.9, 0.2)}M${arc(150, 2.0, 3.1).slice(1)}" stroke="#a7a2c9" stroke-width="1.2" opacity=".5"/></g>
       <g class="ai-sweep"><path d="M${CX} ${CY}L${CX + 182} ${CY}A182 91 0 0 0 ${(CX + 182 * Math.cos(-0.7)).toFixed(1)} ${(CY + 91 * Math.sin(-0.7)).toFixed(1)}Z" fill="url(#aisweep)" stroke="none"/></g>
     </g>
     <text x="170" y="164" text-anchor="middle" class="ai-label">${L("CENTRO DE CONTROL · IA DEPORTIVA", "CONTROL CENTER · SPORTS AI")}</text>
     <rect class="ai-scanline" x="-400" y="40" width="1140" height="46" fill="url(#aiscan)"/>
     <rect x="-400" y="${HZ}" width="1140" height="320" fill="url(#aifloor)"/>
     <g clip-path="url(#aifloor-clip)" stroke="url(#aigrid)" stroke-width=".8" fill="none">${vlines}${hlines}
-      <ellipse cx="${VPX}" cy="${HZ + 58}" rx="78" ry="16" stroke="#7fb4ff" stroke-width="1" opacity=".55"/>
-      <path d="M${VPX} ${HZ}V760" stroke="#7fb4ff" stroke-width="1" opacity=".45"/>
+      <ellipse cx="${VPX}" cy="${HZ + 58}" rx="78" ry="16" stroke="#a3afc4" stroke-width="1" opacity=".55"/>
+      <path d="M${VPX} ${HZ}V760" stroke="#a3afc4" stroke-width="1" opacity=".45"/>
     </g>
     <ellipse cx="${VPX}" cy="${HZ}" rx="260" ry="20" fill="url(#aicore)"/>
     <rect class="fhz" x="-60" y="${HZ - 0.8}" width="460" height="1.6" fill="url(#aihz)"/>
@@ -765,7 +777,7 @@ export function giftArena(state = "locked", sports = []) {
     </svg>
     ${RING_BACK}
     <svg viewBox="0 56 340 552" preserveAspectRatio="xMidYMid meet" class="arena-svg">
-      ${v2 ? futureTitle(TITLE, 170, TITLE_Y - 6, 19, "b") : `<g class="ttl"><text class="ttl-full" x="170" y="${TITLE_Y}" text-anchor="middle">${TITLE}</text></g>`}
+      ${v2 ? minimalTitle(TITLE, 170, TITLE_Y - 8) : `<g class="ttl"><text class="ttl-full" x="170" y="${TITLE_Y}" text-anchor="middle">${TITLE}</text></g>`}
       ${back.map(runnerSvg).join("")}
       ${halo}
       ${gift}
@@ -774,7 +786,7 @@ export function giftArena(state = "locked", sports = []) {
     </svg>
     ${RING_FRONT}
     ${v2 ? `<svg viewBox="0 56 340 552" preserveAspectRatio="xMidYMid meet" class="arena-nodes" aria-hidden="true">
-      <defs><linearGradient id="mcard-sheen" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".1"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+      <defs><linearGradient id="mcard-sheen" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
       <g class="core-nodes"></g></svg>
     ${arenaMode === "demo" ? `<div class="core-tag">DEMO · ${L("núcleo 3D con partidos de Kalshi", "3D core with Kalshi games")}</div>` : ""}` : ""}
     ${state === "ready" ? `<div class="arena-hint">${L("¡Parlay listo! <b>Toca el regalo</b>", "Parlay ready! <b>Tap the gift</b>")}</div>` : ""}

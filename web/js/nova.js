@@ -10,19 +10,59 @@ import { sfx } from "./nova-sfx.js";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const BLUE = ["#4fd2ff", "#2f5bff"], VIOLET = ["#c08bff", "#6d3cff"], GREEN = ["#5cf0b0", "#159a74"], RED = ["#ff7a8f", "#b02a48"];
 const LUPA = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.4 15.4 21 21" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>`;
+// Rostro de NOVA: mujer androide (dibujo propio en SVG, no es una persona real). Piel de porcelana, iris cian
+// luminosos y media cara de metal pulido con juntas y una línea de luz.
+const FACE = `<svg class="nova-face" viewBox="0 0 64 64" aria-hidden="true"><defs>
+  <linearGradient id="nf-bg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#f7f9fc"/><stop offset="1" stop-color="#cdd6e3"/></linearGradient>
+  <radialGradient id="nf-sk" cx=".42" cy=".38" r=".7"><stop offset="0" stop-color="#fbeee5"/><stop offset=".55" stop-color="#ecd0bf"/><stop offset="1" stop-color="#c49a85"/></radialGradient>
+  <linearGradient id="nf-mt" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".35" stop-color="#c9d1dc"/><stop offset=".6" stop-color="#8994a6"/><stop offset=".8" stop-color="#e3e8ef"/><stop offset="1" stop-color="#7a8597"/></linearGradient>
+  <linearGradient id="nf-hr" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#4a5262"/><stop offset=".45" stop-color="#22262f"/><stop offset="1" stop-color="#3a404d"/></linearGradient>
+  <radialGradient id="nf-ir" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#e6fdff"/><stop offset=".45" stop-color="#5fe0ff"/><stop offset="1" stop-color="#0b78b8"/></radialGradient>
+  <linearGradient id="nf-lp" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#c77a80"/><stop offset="1" stop-color="#a95d66"/></linearGradient>
+  <clipPath id="nf-face"><path d="M32 13C42 13 45 21 44.6 29C44.1 37 39 45 32 46.6C25 45 19.9 37 19.4 29C19 21 22 13 32 13Z"/></clipPath>
+</defs>
+  <rect width="64" height="64" fill="url(#nf-bg)"/>
+  <path d="M26.5 43L37.5 43L39 56L25 56Z" fill="#d9b8a5"/><path d="M26.5 43L37.5 43L37.8 47Q32 50 26.2 47Z" fill="#b08672" opacity=".55"/>
+  <path d="M8 64C9 56 17 52.5 25 52L32 55L39 52C47 52.5 55 56 56 64Z" fill="url(#nf-mt)"/>
+  <path d="M25 52L32 55L39 52" stroke="#5fe0ff" stroke-width=".7" fill="none" opacity=".9"/>
+  <path d="M32 13C42 13 45 21 44.6 29C44.1 37 39 45 32 46.6C25 45 19.9 37 19.4 29C19 21 22 13 32 13Z" fill="url(#nf-sk)"/>
+  <g clip-path="url(#nf-face)">
+    <path d="M37.6 12L48 12L48 48L34.5 48L37.4 39.5L39.6 33L38.8 24Z" fill="url(#nf-mt)"/>
+    <path d="M37.6 12L38.8 24L39.6 33L37.4 39.5L34.5 48" stroke="#5fe0ff" stroke-width=".55" fill="none"/>
+    <path d="M38.9 21.5L45 20.5M39.5 33.2L45 35M37.6 39.2L42 41.8" stroke="#6f7a8c" stroke-width=".4"/>
+    <circle cx="42.2" cy="27.6" r=".8" fill="#5fe0ff"/>
+    <path d="M20 37Q24 44 31.5 46" stroke="#a87a66" stroke-width="1.2" fill="none" opacity=".35"/>
+  </g>
+  <path d="M18.4 31C16.6 16 24.6 9 32 9C40 9 47.6 15 45.8 31C45 23 41.6 16.8 33 16.2C27 16 21.2 20.4 18.4 31Z" fill="url(#nf-hr)"/>
+  <path d="M22 18Q28 12.4 37 13.4" stroke="#8a93a4" stroke-width=".6" fill="none" opacity=".7"/>
+  <path d="M22.8 25.6Q26 23.9 29.3 25.2" stroke="#5a4436" stroke-width=".9" stroke-linecap="round" fill="none"/>
+  <path d="M34.7 25.2Q38 23.9 41.2 25.6" stroke="#4b5566" stroke-width=".9" stroke-linecap="round" fill="none"/>
+  <path d="M23.3 29.2Q26.3 26.9 29.4 29.2Q26.3 30.9 23.3 29.2Z" fill="#fbfbfd"/>
+  <path d="M34.6 29.2Q37.7 26.9 40.7 29.2Q37.7 30.9 34.6 29.2Z" fill="#f2f6fb"/>
+  <circle cx="26.4" cy="29" r="1.55" fill="url(#nf-ir)"/><circle cx="37.6" cy="29" r="1.55" fill="url(#nf-ir)"/>
+  <circle cx="26.4" cy="29" r=".6" fill="#06263a"/><circle cx="37.6" cy="29" r=".6" fill="#06263a"/>
+  <circle cx="26.9" cy="28.5" r=".38" fill="#fff"/><circle cx="38.1" cy="28.5" r=".38" fill="#fff"/>
+  <circle cx="37.6" cy="29" r="2.6" fill="#5fe0ff" opacity=".16"/>
+  <path d="M23 29.1Q26.3 26.4 29.6 29M34.4 29Q37.7 26.4 41 29.1" stroke="#2a2420" stroke-width=".55" fill="none" stroke-linecap="round"/>
+  <path d="M32.4 30.5Q33 34.5 33.6 36.3Q32.6 37.2 31 36.8" stroke="#b78a74" stroke-width=".6" fill="none" stroke-linecap="round"/>
+  <ellipse cx="24.2" cy="35" rx="2.6" ry="1.4" fill="#e7a99c" opacity=".3"/>
+  <path d="M28.4 40.3Q30.4 39.1 32 39.8Q33.6 39.1 35.6 40.3Q32 40.9 28.4 40.3Z" fill="url(#nf-lp)"/>
+  <path d="M28.4 40.3Q32 43.3 35.6 40.3Q32 41.1 28.4 40.3Z" fill="#b8656e"/>
+  <path d="M30.2 41.5Q32 42.1 33.8 41.5" stroke="#f3c4c4" stroke-width=".45" fill="none" opacity=".8"/>
+</svg>`;
 const dateLong = (iso) => new Date(iso).toLocaleString("es-MX", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
 let panel = null, seq = 0, current = null;
 
 // ---------------------------------------------------------------- botón
-/** Botón de NOVA (lupa). floating = sobre la barra inferior; si no, dentro del anillo. */
+/** Botón de NOVA (rostro androide). floating = sobre la barra inferior; si no, dentro del anillo. */
 export function mountNova(host, floating = false) {
   if (!host || host.querySelector(floating ? ".nova-btn.nova-float" : ".nova-btn:not(.nova-float)")) return;
   const b = document.createElement("button");
   b.type = "button";
   b.className = floating ? "nova-btn nova-float" : "nova-btn";
   b.setAttribute("aria-label", "Abrir NOVA: búsqueda y análisis deportivo");
-  b.innerHTML = `<span class="nova-orb"><i class="nova-ring"></i>${LUPA}</span><span class="nova-tag">NOVA</span>`;
+  b.innerHTML = `<span class="nova-orb"><i class="nova-ring"></i>${FACE}</span><span class="nova-tag">NOVA</span>`;
   b.addEventListener("click", (e) => { e.stopPropagation(); openNova(); });
   host.appendChild(b);
 }
@@ -37,7 +77,7 @@ function ensurePanel() {
   panel.setAttribute("aria-label", "NOVA, búsqueda y análisis deportivo");
   panel.innerHTML = `<div class="nv-card">
       <div class="nv-head">
-        <div class="nv-brand"><span class="nv-logo">${LUPA}</span><div><b>NOVA</b><span>Búsqueda y análisis deportivo</span></div></div>
+        <div class="nv-brand"><span class="nv-logo">${FACE}</span><div><b>NOVA</b><span>Búsqueda y análisis deportivo</span></div></div>
         <button type="button" class="nv-x" aria-label="Cerrar NOVA">✕</button>
       </div>
       <form class="nv-search" autocomplete="off">
