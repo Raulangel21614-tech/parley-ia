@@ -2,7 +2,8 @@
 // Se busca un jugador, equipo o liga; NOVA detecta el deporte y muestra estadísticas reales de ESPN
 // con números grandes y gráficas. Nada se inventa: si un dato no existe, se dice.
 
-import { search, playerProfile, teamProfile, leagueBoard, summarize, numOf, statName, SPORT_NAME, LEAGUES } from "./nova-data.js";
+import { search, playerProfile, teamProfile, leagueBoard, summarize, numOf, statName, SPORT_NAME, LEAGUES, playerLive, teamLive } from "./nova-data.js";
+import { projectPlayer, projectTeam, pAtLeast } from "./nova-engine.js";
 import { barChart, wireChart, fmt, fmtDay } from "./nova-chart.js";
 import { sfx } from "./nova-sfx.js";
 
@@ -89,7 +90,7 @@ const loading = (txt) => `<div class="nv-load"><div class="nv-scan"><i></i></div
 /** Los números grandes suben desde 0 hasta su valor real (solo números simples; «7-3» se deja tal cual). */
 function countUp(root) {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  root.querySelectorAll(".nv-tile b, .nv-split b, .nv-hit em b").forEach((el) => {
+  root.querySelectorAll(".nv-tile b, .nv-split b, .nv-hit em b, .nv-pbig b, .nv-wdl b").forEach((el) => {
     const m = (el.dataset.v ??= el.textContent.trim()).match(/^([+-]?)(\d+(?:\.\d+)?)$/);
     if (!m) return;
     const to = parseFloat(m[2]), dec = (m[2].split(".")[1] || "").length, t0 = performance.now(), D = 900;
@@ -114,6 +115,32 @@ const linesFor = (a) => {
   const st = a >= 15 ? 5 : a >= 6 ? 2 : 1, r = (x) => Math.max(st, Math.round(x / st) * st);
   return [...new Set([r(a * 0.8), r(a), r(a * 1.2)])];
 };
+const probRow = (label, p, i = 0) => `<div class="nv-hit ${p >= 0.6 ? "good" : p <= 0.35 ? "bad" : ""}"><span>${label}</span><div class="nv-hbar"><i style="--w:${Math.max(2, p * 100).toFixed(0)}%;--d:${(i * 0.08).toFixed(2)}s"></i></div><em><b>${Math.round(p * 100)}</b> %</em></div>`;
+const pct0 = (p) => `${Math.round(p * 100)} %`;
+const SEASON_ALIAS = { totalRebounds: "avgRebounds" };
+const mean = (a) => (a?.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
+/** Estado físico según la lista pública de lesionados (ESPN). */
+function injuryCard(d) {
+  if (d.sport === "soccer") return "";
+  const i = d.injury;
+  if (!i) return `<div class="nv-inj ok">✓ Estado físico: no aparece en la lista de lesionados de ESPN.</div>`;
+  const out = /^out$|injured reserve|suspend/i.test(i.status);
+  return `<div class="nv-inj ${out ? "out" : "warn"}">${out ? "✕" : "!"} Estado físico: <b>${esc(i.status)}</b>${i.part ? ` · ${esc(i.part)}` : ""}${i.returnDate ? ` · regreso estimado ${esc(fmtDay(i.returnDate))}` : ""}${i.comment ? `<br><small>${esc(i.comment)}</small>` : ""}</div>`;
+}
+/** Tarjeta EN VIVO del jugador (lo que lleva en el partido de ahora). */
+function playerLiveCard(d) {
+  const L = d.live;
+  if (!L) return "";
+  return `<div class="nv-live" data-live><div class="nv-lt"><i></i>EN VIVO · ${esc(L.event)} · ${esc(L.detail)}</div><div class="nv-ls">${esc(L.score)}</div>
+    ${L.played ? `<div class="nv-tiles">${d.keys.filter((k) => L.v[k] != null).map((k) => tile(statName(k, d.labels[d.names.indexOf(k)]), esc(fmt(numOf(L.v[k]))), "lleva hoy")).join("")}</div>` : `<small>Su equipo juega ahora, pero aún no tiene estadísticas en este partido.</small>`}</div>`;
+}
+function teamLiveCard(d) {
+  const L = d.live;
+  if (!L) return "";
+  return `<div class="nv-live" data-live><div class="nv-lt"><i></i>EN VIVO · ${esc(L.detail)}</div><div class="nv-ls">${esc(d.abbr || d.name)} ${fmt(L.gf)} - ${fmt(L.ga)} ${esc(L.rival)}</div>
+    <small>${L.local ? "Local" : "Visitante"} · ${esc(L.event)}</small>
+    ${L.keys.length ? `<div class="nv-tiles">${L.keys.map((k) => tile(statName(k), esc(L.stats[k]), "en este partido")).join("")}</div>` : ""}</div>`;
+}
 const note = (txt, cls = "") => `<div class="nv-note ${cls}">${txt}</div>`;
 
 function home() {
@@ -186,8 +213,9 @@ const nextCard = (n, extra = "") => n ? `<div class="nv-next"><div class="nv-nt"
 function playerView(d) {
   if (!d.games.length) return hero(d, esc([d.team, d.position].filter(Boolean).join(" · "))) + note("ESPN no tiene partidos oficiales recientes con estadísticas para este jugador.");
   // Tendencia: últimos 5 frente a los últimos 10, para señalar dónde destaca ahora
+  const g10 = d.games.slice(0, 10);
   const tiles = d.keys.map((k) => {
-    const s10 = summarize(d.games, k, 10), s5 = summarize(d.games, k, 5);
+    const s10 = summarize(g10, k, 10), s5 = summarize(g10, k, 5);
     const trend = s10.avg ? (s5.avg - s10.avg) / Math.max(0.5, s10.avg) : 0;
     return { k, s10, s5, trend };
   });
@@ -199,8 +227,9 @@ function playerView(d) {
   })() : "";
   return hero(d, esc([d.team, d.position, d.jersey ? `#${d.jersey}` : ""].filter(Boolean).join(" · ")),
       d.teamLogo ? `<img class="nv-teamlogo" src="${esc(d.teamLogo)}" alt="">` : "")
+    + injuryCard(d) + playerLiveCard(d)
     + nextCard(d.next)
-    + `<div class="nv-sec">Últimos ${d.games.length} partidos oficiales</div>
+    + `<div class="nv-sec">Últimos ${Math.min(10, d.games.length)} partidos oficiales</div>
       <div class="nv-tiles">${tiles.map((t) => tile(statName(t.k, d.labels[d.names.indexOf(t.k)]), fmt(t.s10.avg),
         `últ. 5: ${fmt(t.s5.avg)} ${t.trend > 0.1 ? "▲" : t.trend < -0.1 ? "▼" : "•"} · máx ${fmt(t.s10.max)} · mín ${fmt(t.s10.min)}`,
         t === best && t.trend > 0.1 ? "hot" : "")).join("")}</div>
@@ -209,6 +238,7 @@ function playerView(d) {
       <div class="nv-ctrl"><div class="nv-stats">${d.keys.map((k, i) => `<button type="button" class="nv-pill${i === 0 ? " on" : ""}" data-k="${esc(k)}">${esc(statName(k, d.labels[d.names.indexOf(k)]))}</button>`).join("")}</div>
         <div class="nv-seg"><button type="button" data-n="5">5</button><button type="button" data-n="10" class="on">10</button></div></div>
       <div class="nv-chart"></div><div class="nv-sum"></div>
+      <div class="nv-sec">Proyección del próximo partido · motor NOVA</div><div data-proj></div>
       <div class="nv-sec">Frecuencia de líneas</div><div class="nv-lines" data-lines></div>
       <div class="nv-split" data-split></div>`
     + seasonRow
@@ -244,12 +274,33 @@ function teamView(d) {
       <div class="nv-lines">${trends}</div>` : "";
   let next = "";
   if (d.next) {
-    const proj = gfA != null ? `<div class="nv-proj"><span>Proyección por promedios (últ. 10)</span><b>${unit} a favor ≈ ${fmt(gfA)} · en contra ≈ ${fmt(gaA)}</b><small>Estimación con sus promedios recientes, no un pronóstico garantizado.</small></div>` : "";
+    const proj = "";   // la proyección completa del cruce está en su propia sección (motor NOVA)
     next = nextCard(d.next, `${d.next.rival ? `<span>${d.next.local ? "Local" : "Visitante"} vs ${esc(d.next.rival)}</span>` : ""}
       ${d.next.espnWin != null ? `<div class="nv-pbar"><i style="width:${Math.max(3, Math.min(97, d.next.espnWin))}%"></i></div><span>Proyección de ESPN: ${fmt(d.next.espnWin)} % de victoria</span>` : ""}
       ${d.next.line ? `<span>Línea: ${esc(d.next.line)}</span>` : ""}${proj}`);
   }
+  // Proyección del cruce con el motor NOVA (ataque × defensa de ambos, localía; Poisson en goles)
+  let projBlock = "";
+  if (d.next) {
+    const me = { gf: g10.map((g) => g.gf).filter((x) => x != null), ga: g10.map((g) => g.ga).filter((x) => x != null),
+      gfHome: home.map((g) => g.gf).filter((x) => x != null), gfAway: away.map((g) => g.gf).filter((x) => x != null) };
+    const pr = projectTeam(me, d.oppForm, { local: d.next.local, sport: d.sport });
+    d.proj = pr.ok ? pr : null;
+    projBlock = `<div class="nv-sec">Proyección del próximo partido · motor NOVA</div>` + (pr.ok ? `<div class="nv-proj2"><div class="nv-pt">${esc(d.next.local ? "LOCAL" : "VISITANTE")} VS ${esc(d.next.rival || "")} · ${esc(dateLong(d.next.date))}</div>
+      <div class="nv-pbig"><b>${fmt(pr.gf)}</b><span>–</span><b>${fmt(pr.ga)}</b><span>${unit.toLowerCase()} esperados</span></div>
+      <div class="nv-prange">${pr.top ? `Marcador más probable: <b>${esc(pr.top)}</b> · ` : ""}Total esperado <b>${fmt(pr.total)}</b></div>
+      <div class="nv-wdl"><div><span>GANA</span><b>${Math.round(pr.pW * 100)}</b>%<div class="nv-hbar"><i style="--w:${(pr.pW * 100).toFixed(0)}%"></i></div></div>
+        ${d.sport === "soccer" ? `<div><span>EMPATE</span><b>${Math.round(pr.pD * 100)}</b>%<div class="nv-hbar"><i style="--w:${(pr.pD * 100).toFixed(0)}%;--d:.1s"></i></div></div>` : `<div><span>TOTAL +${fmt(pr.tl)}</span><b>${Math.round(pr.pOver * 100)}</b>%<div class="nv-hbar"><i style="--w:${(pr.pOver * 100).toFixed(0)}%;--d:.1s"></i></div></div>`}
+        <div><span>PIERDE</span><b>${Math.round(pr.pL * 100)}</b>%<div class="nv-hbar"><i style="--w:${(pr.pL * 100).toFixed(0)}%;--d:.2s"></i></div></div></div>
+      ${d.sport === "soccer" ? `<div class="nv-lines" style="margin-top:10px">${probRow("+2.5", pr.pOver25, 0)}${probRow("Ambos", pr.pBTTS, 1)}</div>` : ""}
+      ${d.next.espnWin != null ? `<div class="nv-src">Referencia externa: ESPN da ${fmt(d.next.espnWin)} % de victoria${d.next.line ? ` · línea ${esc(d.next.line)}` : ""}.</div>` : ""}
+      <div class="nv-sec" style="margin-top:12px">Cómo se calculó</div>
+      <ol class="nv-steps">${pr.steps.map((x, i) => `<li style="--i:${i}"><span>${esc(x.t)}</span><b>${x.v == null ? "" : fmt(x.v)}</b></li>`).join("")}
+        <li style="--i:${pr.steps.length}"><span>${unit} esperados = ataque × defensa rival ÷ referencia${d.sport === "soccer" || d.sport === "hockey" ? "; probabilidades con distribución de Poisson" : "; probabilidades con distribución normal"}</span><b></b></li></ol>
+      <div class="nv-src">Con sus últimos ${pr.n} partidos y los ${pr.m} del rival. Estimación estadística, no una garantía.</div></div>` : note(esc(pr.reason)));
+  }
   return hero(d, esc([d.record && `Balance ${d.record}`, d.standing].filter(Boolean).join(" · ")))
+    + teamLiveCard(d)
     + form
     + `<div class="nv-sec">Últimos ${g10.length} partidos</div>
       <div class="nv-tiles">${tile(`${unit} a favor`, fmt(gfA), "promedio por partido")}${tile(`${unit} en contra`, fmt(gaA), "promedio por partido")}
@@ -263,7 +314,7 @@ function teamView(d) {
     + (statTiles ? `<div class="nv-sec">Estadísticas por partido (últimos 5)</div><div class="nv-tiles">${statTiles}</div>
       <div class="nv-ctrl"><div class="nv-stats">${d.teamKeys.map((k, i) => `<button type="button" class="nv-pill${i === 0 ? " on" : ""}" data-k="${esc(k)}">${esc(statName(k))}</button>`).join("")}</div></div>
       <div class="nv-chart" data-chart="team"></div>` : "")
-    + next
+    + next + projBlock
     + `<div class="nv-src">Fuente: ${esc(d.source)}.</div>`;
 }
 
@@ -302,8 +353,13 @@ function wire(b, d) {
       const cols = gs.map((g) => ({ top: g.abr || "", bottom: fmtDay(g.fecha),
         tip: `<b>${esc(fmtDay(g.fecha))}</b> · ${g.local ? "vs" : "en"} ${esc(g.rival || "")} · ${esc(g.res || "")} ${esc(g.marcador || "")}<br>${esc(statName(key))}: <b>${esc(fmt(numOf(g.v[key])))}</b>` }));
       const box = b.querySelector(".nv-chart");
-      box.innerHTML = barChart({ series: [{ name: statName(key), color: BLUE, values: gs.map((g) => numOf(g.v[key])) }], cols, avgLine: s.avg });
+      const values = gs.map((g) => numOf(g.v[key])), kinds = gs.map(() => "");
+      // En vivo: lo que lleva hoy, como última barra (roja y latiendo)
+      const lv = d.live?.played ? numOf(d.live.v[key]) : null;
+      if (lv != null) { values.push(lv); kinds.push("live"); cols.push({ top: "HOY", bottom: "● vivo", tip: `<b>EN VIVO</b> · ${esc(d.live.event)} · ${esc(d.live.detail)}<br>${esc(statName(key))} hasta ahora: <b>${esc(fmt(lv))}</b>` }); }
+      box.innerHTML = barChart({ series: [{ name: statName(key), color: BLUE, values }], cols, avgLine: s.avg, kinds });
       wireChart(box, cols);
+      drawProj();
       const hiG = gs.find((g) => numOf(g.v[key]) === s.max), loG = gs.find((g) => numOf(g.v[key]) === s.min);
       // Frecuencia: cuántas veces llegó a cada línea, y reparto local / visitante / consistencia
       const vals = gs.map((g) => ({ v: numOf(g.v[key]), g })).filter((x) => x.v != null);
@@ -321,9 +377,43 @@ function wire(b, d) {
       countUp(b.querySelector("[data-lines]")); countUp(b.querySelector("[data-split]"));
       b.querySelector(".nv-sum").innerHTML = s.n ? `<b>${fmt(s.avg)}</b> de promedio en ${s.n} partidos · total ${fmt(s.total)} · máx <b>${fmt(s.max)}</b>${hiG ? ` vs ${esc(hiG.abr)} (${esc(fmtDay(hiG.fecha))})` : ""} · mín <b>${fmt(s.min)}</b>${loG ? ` vs ${esc(loG.abr)}` : ""}` : "Sin datos de esta estadística en esos partidos.";
     };
+    // Proyección del próximo partido para la estadística elegida (motor NOVA, nova-engine.js)
+    const drawProj = () => {
+      const el = b.querySelector("[data-proj]");
+      if (!el) return;
+      if (!d.next) { el.innerHTML = note("No hay un próximo partido programado: no se calcula proyección."); return; }
+      const label = statName(key, d.labels[d.names.indexOf(key)]);
+      const sIdx = d.season ? d.season.names.indexOf(SEASON_ALIAS[key] || `avg${key[0].toUpperCase()}${key.slice(1)}`) : -1;
+      const of = d.ownForm, op = d.oppForm;
+      const ref = of?.gf.length >= 5 && op?.ga.length >= 5 ? mean([mean(of.gf), mean(of.ga), mean(op.gf), mean(op.ga)]) : null;
+      const pr = projectPlayer(d.games.map((g) => ({ v: numOf(g.v[key]), local: g.local, fecha: g.fecha, min: numOf(g.v.minutes ?? g.v.timeOnIce) })), {
+        seasonAvg: sIdx >= 0 ? numOf(d.season.values[sIdx]) : null, nextLocal: d.next.local, nextDate: d.next.date,
+        oppFactor: ref ? mean(op.ga) / ref : null, injury: d.injury, sport: d.sport,
+      });
+      if (!pr.ok) { el.innerHTML = note(`Sin proyección de ${esc(label)}: ${esc(pr.reason)}`); return; }
+      const lines = [...new Set([Math.max(1, Math.round(pr.value * 0.8)), Math.max(1, Math.round(pr.value)), Math.max(1, Math.round(pr.value * 1.2))])];
+      el.innerHTML = `<div class="nv-proj2"><div class="nv-pt">PROYECCIÓN · ${esc(d.next.short || d.next.name)} · ${esc(dateLong(d.next.date))}</div>
+        <div class="nv-pbig"><b>${fmt(pr.value)}</b><span>${esc(label)}</span></div>
+        <div class="nv-prange">Rango probable: <b>${fmt(pr.low)} – ${fmt(pr.high)}</b> · confianza <span class="nv-conf ${pr.conf}">${pr.conf}</span>${pr.rest != null ? ` · ${pr.rest} día(s) de descanso` : ""}</div>
+        <div class="nv-chart" data-pchart style="margin-top:10px"></div>
+        <div class="nv-sec" style="margin-top:12px">Probabilidad según el modelo</div>
+        <div class="nv-lines">${lines.map((L, i) => probRow(`${L}+`, pAtLeast(L, pr.value, pr.sd, pr.discrete), i)).join("")}</div>
+        <div class="nv-sec" style="margin-top:12px">Cómo se calculó</div>
+        <ol class="nv-steps">${pr.steps.map((x, i) => `<li style="--i:${i}"><span>${esc(x.t)}</span><b>${fmt(x.v)}</b></li>`).join("")}</ol>
+        <div class="nv-src">Estimación estadística con sus partidos reales, su estado físico, la localía y el rival. No es una garantía${pr.doubt ? "; con su estado de duda la incertidumbre es mayor" : ""}.</div></div>`;
+      // Gráfica individual: sus últimos 5 partidos y la barra dorada de la proyección con su rango
+      const g5 = d.games.slice(0, 5).reverse();
+      const pc = g5.map((g) => ({ top: g.abr || "", bottom: fmtDay(g.fecha), tip: `<b>${esc(fmtDay(g.fecha))}</b> · ${g.local ? "vs" : "en"} ${esc(g.rival || "")}<br>${esc(label)}: <b>${esc(fmt(numOf(g.v[key])))}</b>` }));
+      pc.push({ top: d.next.oppAbbr || "PRÓX.", bottom: "proyección", tip: `<b>Proyección</b>: ${esc(fmt(pr.value))} ${esc(label)} (rango ${esc(fmt(pr.low))}–${esc(fmt(pr.high))})` });
+      const pbox = el.querySelector("[data-pchart]");
+      pbox.innerHTML = barChart({ series: [{ name: label, color: BLUE, values: [...g5.map((g) => numOf(g.v[key])), +pr.value.toFixed(1)] }], cols: pc, kinds: [...g5.map(() => ""), "proj"], bands: { [g5.length]: { low: pr.low, high: pr.high } }, trend: false, marks: false });
+      wireChart(pbox, pc);
+      countUp(el);
+    };
     b.querySelectorAll(".nv-pill").forEach((p) => p.addEventListener("click", () => { b.querySelectorAll(".nv-pill").forEach((x) => x.classList.toggle("on", x === p)); key = p.dataset.k; draw(); }));
     b.querySelectorAll(".nv-seg button").forEach((p) => p.addEventListener("click", () => { b.querySelectorAll(".nv-seg button").forEach((x) => x.classList.toggle("on", x === p)); n = +p.dataset.n; draw(); }));
     draw();
+    if (d.live) keepLive(b, d, () => playerLive({ sport: d.sport, league: d.league, teamId: d.teamId, id: d.id, names: d.names, labels: d.labels }), playerLiveCard, draw);
   }
   if (d.kind === "team" && d.games.length) {
     let n = 10, key = d.teamKeys[0];
@@ -332,7 +422,10 @@ function wire(b, d) {
       const gs = d.games.slice(0, n).reverse();
       const cols = gs.map((g) => ({ top: g.abr, bottom: fmtDay(g.fecha), tip: `<b>${esc(fmtDay(g.fecha))}</b> · ${g.local ? "vs" : "en"} ${esc(g.rival)} · <b>${esc(g.gf)}-${esc(g.ga)}</b> (${g.res === "W" ? "victoria" : g.res === "L" ? "derrota" : g.res === "D" ? "empate" : "—"})` }));
       const box = b.querySelector('[data-chart="gfga"]');
-      box.innerHTML = barChart({ series: [{ name: `${unit} a favor`, color: GREEN, values: gs.map((g) => g.gf) }, { name: `${unit} en contra`, color: RED, values: gs.map((g) => g.ga) }], cols });
+      const gfv = gs.map((g) => g.gf), gav = gs.map((g) => g.ga), kinds = gs.map(() => "");
+      if (d.live && d.live.gf != null) { gfv.push(d.live.gf); gav.push(d.live.ga); kinds.push("live"); cols.push({ top: "HOY", bottom: "● vivo", tip: `<b>EN VIVO</b> · ${esc(d.live.detail)} · vs ${esc(d.live.rival)} · <b>${esc(d.live.gf)}-${esc(d.live.ga)}</b>` }); }
+      if (d.proj) { gfv.push(+d.proj.gf.toFixed(1)); gav.push(+d.proj.ga.toFixed(1)); kinds.push("proj"); cols.push({ top: "PROY.", bottom: "próximo", tip: `<b>Proyección</b> vs ${esc(d.next?.rival || "")}: ${esc(fmt(d.proj.gf))} a favor · ${esc(fmt(d.proj.ga))} en contra` }); }
+      box.innerHTML = barChart({ series: [{ name: `${unit} a favor`, color: GREEN, values: gfv }, { name: `${unit} en contra`, color: RED, values: gav }], cols, kinds });
       wireChart(box, cols);
     };
     const drawTeam = () => {
@@ -347,6 +440,7 @@ function wire(b, d) {
     b.querySelectorAll('.nv-seg[data-for="gfga"] button').forEach((p) => p.addEventListener("click", () => { p.parentNode.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === p)); n = +p.dataset.n; drawGF(); }));
     b.querySelectorAll(".nv-pill").forEach((p) => p.addEventListener("click", () => { b.querySelectorAll(".nv-pill").forEach((x) => x.classList.toggle("on", x === p)); key = p.dataset.k; drawTeam(); }));
     drawGF(); drawTeam();
+    if (d.live) keepLive(b, d, () => teamLive({ sport: d.sport, league: d.league, id: d.id }), teamLiveCard, drawGF);
   }
   if (d.kind === "fighter" && d.fights.length) {
     const fs = d.fights.slice().reverse();
@@ -358,4 +452,22 @@ function wire(b, d) {
   if (d.kind === "league") {
     b.querySelectorAll(".nv-gt").forEach((t) => t.addEventListener("click", () => openItem({ kind: "team", id: t.dataset.id, name: t.dataset.name, sport: d.sport, league: d.league }, null)));
   }
+}
+
+/** Mientras la ficha siga abierta y el partido en vivo, cada 40 s se actualiza la tarjeta EN VIVO y la barra de hoy
+ *  (sin repetir las animaciones de entrada). Se detiene al cambiar de ficha, al cerrar NOVA o al terminar el partido. */
+function keepLive(b, d, fetchLive, card, redraw) {
+  const my = seq;
+  const t = setInterval(async () => {
+    if (my !== seq || !b.isConnected) { clearInterval(t); return; }
+    if (!panel.classList.contains("on") || document.hidden) return;
+    let L = null;
+    try { L = await fetchLive(); } catch { return; }
+    if (my !== seq) return;
+    d.live = L;
+    const el = b.querySelector("[data-live]");
+    if (el) el.outerHTML = card(d) || "";
+    b.classList.add("ng-still"); redraw();   // se queda: quitarla haría que las barras volvieran a crecer a medias
+    if (!L) clearInterval(t);
+  }, 40000);
 }

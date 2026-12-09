@@ -1,15 +1,19 @@
 // Música de fondo: la pista del usuario (audio/musica.m4a, sacada de su propio video), en bucle sin cortes.
-// Cada vuelta baja de volumen poco a poco al final y la siguiente entra subiendo desde cero mientras la anterior
-// se apaga (fundido cruzado), así no se nota dónde termina y vuelve a empezar. Todo con Web Audio. iOS solo deja sonar audio
+// Cada vuelta entra muy baja y sube despacio, y al final baja poco a poco hasta el silencio; la siguiente empieza
+// cuando la anterior ya se apagó (sin solaparse: dos pistas a la vez desacompasadas se notaban como un corte).
+// Se recortan los silencios del principio y del final del archivo para que el fundido caiga sobre la música. Todo con Web Audio. iOS solo deja sonar audio
 // tras un toque, y lo silencia con el interruptor de silencio. El botón del altavoz la apaga y enciende.
 
 const KEY = "music";            // "off" = el usuario la silenció
 const VOLUME = 0.38;            // la pista ya viene masterizada fuerte: así queda de fondo
 const SRC = "audio/musica.m4a";
 
-const FADE_OUT = 4.5;            // segundos que tarda en apagarse al final de cada vuelta
-const FADE_IN = 3.5;             // segundos que tarda en subir al empezar la siguiente
-const OVERLAP = 2.5;             // la siguiente empieza esto antes de que acabe la anterior
+const FADE_OUT = 5;              // segundos que tarda en apagarse al final de cada vuelta (la pista dura ~31 s)
+const FADE_IN = 4;               // segundos que tarda en subir al empezar (también la primera vez)
+const GAP = 0.4;                 // pausa en silencio entre una vuelta y la siguiente
+const CURVE = 64;                // puntos de las curvas de volumen (suaves, sin escalones)
+const fadeCurve = (up) => Float32Array.from({ length: CURVE }, (_, i) => { const x = i / (CURVE - 1); return up ? Math.sin(x * Math.PI / 2) ** 2 : Math.cos(x * Math.PI / 2) ** 2; });
+let trim = { off: 0, dur: 0 };   // parte con música real del archivo (sin silencios en los extremos)
 
 let ac = null, master = null, buffer = null, loading = null, source = null, running = false;
 let nextStart = 0, scheduler = 0;
@@ -42,37 +46,45 @@ function load() {
       const p = ac.decodeAudioData(data, ok, fail);
       if (p && p.then) p.then(ok, fail);
     }))
-    .then((b) => { buffer = b; if (running) play(); return b; })
+    .then((b) => { buffer = b; trim = findMusic(b); if (running) play(); return b; })
     .catch((e) => { console.warn("música:", e); loading = null; });
   return loading;
 }
 
-// Programa una vuelta de la pista en el instante t con su propio volumen: sube al empezar y baja al terminar.
-function voice(t, first) {
-  const src = ac.createBufferSource(), g = ac.createGain(), dur = buffer.duration;
+/** Dónde empieza y termina la música de verdad (por encima de un umbral muy bajo), para no fundir sobre silencio. */
+function findMusic(b) {
+  const d = b.getChannelData(0), sr = b.sampleRate, thr = 0.003;
+  let a = 0, z = d.length - 1;
+  while (a < z && Math.abs(d[a]) < thr) a++;
+  while (z > a && Math.abs(d[z]) < thr) z--;
+  const off = a / sr, dur = (z - a) / sr;
+  return dur > FADE_IN + FADE_OUT + 2 ? { off, dur } : { off: 0, dur: b.duration };
+}
+
+// Programa una vuelta de la pista en el instante t: entra desde casi cero, sube despacio y al final baja hasta el silencio.
+function voice(t) {
+  const src = ac.createBufferSource(), g = ac.createGain(), dur = trim.dur || buffer.duration;
   src.buffer = buffer;
   src.connect(g).connect(master);
-  const fin = first ? 0.05 : FADE_IN;              // la primera vez ya hay una subida general del volumen
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.linearRampToValueAtTime(1, t + fin);
-  g.gain.setValueAtTime(1, t + dur - FADE_OUT);
-  g.gain.linearRampToValueAtTime(0.0001, t + dur);
-  src.start(t);
+  g.gain.value = 0;   // sin otro evento en t: Safari rechaza una curva que se cruza con otra programación
+  g.gain.setValueCurveAtTime(fadeCurve(true), t, FADE_IN);
+  g.gain.setValueCurveAtTime(fadeCurve(false), t + dur - FADE_OUT, FADE_OUT);
+  src.start(t, trim.off, dur);
   src.stop(t + dur + 0.05);
   voices.add(src);
   src.onended = () => voices.delete(src);
-  nextStart = t + dur - OVERLAP;
+  nextStart = t + dur + GAP;
 }
 
 function schedule() {
   if (!buffer || !ac) return;
-  while (nextStart < ac.currentTime + 3) voice(Math.max(nextStart, ac.currentTime + 0.05), false);
+  while (nextStart < ac.currentTime + 3) voice(Math.max(nextStart, ac.currentTime + 0.05));
 }
 
 function play() {
   if (!buffer || source) return;
   source = true;
-  voice(ac.currentTime + 0.05, true);
+  voice(ac.currentTime + 0.05);
   scheduler = setInterval(schedule, 500);
   master.gain.cancelScheduledValues(ac.currentTime);
   master.gain.setValueAtTime(master.gain.value, ac.currentTime);

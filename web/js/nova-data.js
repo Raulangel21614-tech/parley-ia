@@ -137,7 +137,7 @@ export async function playerProfile({ id, sport, league }) {
     if (prev) { try { take(await getJSON(gamelogUrl(sport, lg, id, prev))); } catch { /* sin temporada anterior */ } }
   }
   rows.sort((a, b) => Date.parse(b.fecha) - Date.parse(a.fecha));
-  const games = rows.slice(0, 10);
+  const games = rows.slice(0, 20);   // 20 para el motor de proyección; las gráficas usan los 10 más recientes
   // Estadísticas del deporte que la fuente trae y que tienen algún valor (las de otra posición no se muestran)
   const has = (k) => names.includes(k) && games.some((g) => numOf(g.v[k]) != null);
   let keys = (PLAYER_KEYS[sport] || []).filter(has);
@@ -146,14 +146,79 @@ export async function playerProfile({ id, sport, league }) {
   keys = keys.slice(0, 6);
   const season = ov?.statistics?.splits?.[0];
   const next = ov?.nextGame?.league?.events?.[0] || null;
+  const teamId = ath.team?.id ? String(ath.team.id) : "";
+  const nx = next?.competitors || [], meC = nx.find((c) => String(c.id) === teamId), opC = nx.find((c) => String(c.id) !== teamId);
+  // Estado físico (lista pública de lesionados de ESPN), forma reciente de su equipo y del rival, y si está jugando ahora
+  const [injury, ownForm, oppForm, live] = await Promise.all([
+    sport === "soccer" ? null : injuryOf(sport, league, id, ath.displayName).catch(() => null),
+    teamId && opC ? teamForm(sport, league, teamId).catch(() => null) : null,
+    opC ? teamForm(sport, league, opC.id).catch(() => null) : null,
+    teamId ? playerLive({ sport, league, teamId, id, names, labels }).catch(() => null) : null,
+  ]);
   return {
     kind: "player", sport, league, id, name: ath.displayName || "", img: ath.headshot?.href || "",
     team: ath.team?.displayName || "", teamLogo: ath.team?.logos?.[0]?.href || "", position: ath.position?.displayName || "",
     jersey: ath.jersey || "", names, labels, keys, games,
     season: season ? { label: season.displayName, names: ov.statistics.names, labels: ov.statistics.labels, values: season.stats } : null,
-    next: next ? { name: next.name, short: next.shortName, date: next.date } : null,
-    source: "ESPN (registro de partidos público)",
+    next: next ? { name: next.name, short: next.shortName, date: next.date, local: meC ? meC.homeAway === "home" : null, oppAbbr: opC?.abbreviation || "" } : null,
+    teamId, injury, ownForm, oppForm, live,
+    source: "ESPN (registro de partidos, lesionados y marcadores públicos)",
   };
+}
+
+/** Estado de lesión de un jugador en la lista pública de su liga (null = no aparece: sano). */
+async function injuryOf(sport, league, id, name) {
+  const d = await getJSON(`${SITE}/${sport}/${league}/injuries`);
+  for (const t of d.injuries || []) for (const i of t.injuries || []) {
+    const a = i.athlete || {};
+    const hit = (a.links || []).some((l) => new RegExp(`/id/${id}(/|$)`).test(l.href || "")) || (name && norm(a.displayName) === norm(name));
+    if (hit) return { status: i.status || i.type?.description || "", comment: i.shortComment || "", returnDate: i.details?.returnDate || "", part: i.details?.type || "" };
+  }
+  return null;
+}
+/** Forma reciente de un equipo (últimos 10 terminados, más reciente primero): goles/puntos a favor y en contra. */
+export async function teamForm(sport, league, id) {
+  const d = await getJSON(`${SITE}/${sport}/${league}/teams/${encodeURIComponent(id)}/schedule`);
+  const done = (d.events || []).filter((e) => e.competitions?.[0]?.status?.type?.completed).sort((a, b) => Date.parse(b.date) - Date.parse(a.date)).slice(0, 10);
+  const out = { gf: [], ga: [], gfHome: [], gfAway: [] };
+  for (const e of done) {
+    const c = e.competitions[0], me = c.competitors.find((x) => String(x.team?.id) === String(id)), op = c.competitors.find((x) => x !== me);
+    const gf = scoreOf(me), ga = scoreOf(op);
+    if (gf == null || ga == null) continue;
+    out.gf.push(gf); out.ga.push(ga); (me.homeAway === "home" ? out.gfHome : out.gfAway).push(gf);
+  }
+  return out;
+}
+const liveEvent = async (sport, league, teamId) => {
+  const sb = await getJSON(`${SITE}/${sport}/${league}/scoreboard`);
+  return (sb.events || []).find((e) => e.competitions?.[0]?.status?.type?.state === "in" && e.competitions[0].competitors.some((c) => String(c.team?.id) === String(teamId)));
+};
+const ALIAS = { totalRebounds: "rebounds", shotsTotal: "shots" };
+/** Lo que lleva el jugador en el partido que se está jugando ahora (null si no juega ahora). */
+export async function playerLive({ sport, league, teamId, id, names = [], labels = [] }) {
+  const e = await liveEvent(sport, league, teamId);
+  if (!e) return null;
+  const s = await getJSON(`${SITE}/${sport}/${league}/summary?event=${e.id}`);
+  const raw = {};
+  for (const tm of s.boxscore?.players || []) for (const g of tm.statistics || []) for (const a of g.athletes || []) {
+    if (String(a.athlete?.id) !== String(id)) continue;
+    (g.keys || []).forEach((k, i) => { raw[k] ??= a.stats?.[i]; raw["@" + (g.names?.[i] || g.labels?.[i] || "")] ??= a.stats?.[i]; });
+  }
+  const v = {};
+  names.forEach((k, i) => { const x = raw[k] ?? raw[ALIAS[k]] ?? raw["@" + labels[i]]; if (x != null) v[k] = x; });
+  const c = e.competitions[0];
+  return { event: e.shortName || e.name, detail: c.status?.type?.shortDetail || "", score: c.competitors.map((x) => `${x.team?.abbreviation} ${x.score ?? ""}`).join(" - "),
+    v, played: Object.keys(raw).length > 0 };
+}
+/** Marcador y estadísticas del partido en vivo de un equipo (null si no juega ahora). */
+export async function teamLive({ sport, league, id }) {
+  const e = await liveEvent(sport, league, id);
+  if (!e) return null;
+  const c = e.competitions[0], me = c.competitors.find((x) => String(x.team?.id) === String(id)), op = c.competitors.find((x) => x !== me);
+  let stats = {};
+  try { stats = teamBox(await getJSON(`${SITE}/${sport}/${league}/summary?event=${e.id}`), id); } catch { /* sin ficha todavía */ }
+  return { event: e.shortName || e.name, detail: c.status?.type?.shortDetail || "", gf: scoreOf(me), ga: scoreOf(op), rival: op?.team?.displayName || "",
+    local: me?.homeAway === "home", stats, keys: (TEAM_KEYS[sport] || []).filter((k) => numOf(stats[k]) != null) };
 }
 
 /** Resumen de una estadística sobre los n partidos más recientes (sin contar los partidos sin dato). */
@@ -228,7 +293,7 @@ export async function teamProfile({ id, sport, league }) {
   if (nextEv) {
     const c = nextEv.competitions[0];
     const op = c.competitors.find((x) => String(x.team?.id) !== String(id));
-    next = { id: nextEv.id, name: nextEv.name, date: nextEv.date, rival: op?.team?.displayName || "", rivalLogo: op?.team?.logos?.[0]?.href || op?.team?.logo || "",
+    next = { id: nextEv.id, name: nextEv.name, date: nextEv.date, rival: op?.team?.displayName || "", rivalId: op?.team?.id ? String(op.team.id) : "", rivalLogo: op?.team?.logos?.[0]?.href || op?.team?.logo || "",
       local: c.competitors.find((x) => String(x.team?.id) === String(id))?.homeAway === "home" };
     try {   // proyección de ESPN para ese partido, si la publica
       const s = await getJSON(`${SITE}/${sport}/${league}/summary?event=${nextEv.id}`);
@@ -241,8 +306,12 @@ export async function teamProfile({ id, sport, league }) {
       if (line?.details) next.line = line.details;
     } catch { /* sin proyección */ }
   }
+  const [oppForm, live] = await Promise.all([
+    next?.rivalId ? teamForm(sport, league, next.rivalId).catch(() => null) : null,
+    teamLive({ sport, league, id }).catch(() => null),
+  ]);
   return {
-    kind: "team", sport, league, id, name: team.displayName || "", abbr: team.abbreviation || "", img: team.logos?.[0]?.href || team.logo || "",
+    kind: "team", sport, league, id, name: team.displayName || "", oppForm, live, abbr: team.abbreviation || "", img: team.logos?.[0]?.href || team.logo || "",
     color: team.color ? `#${team.color}` : "", record: team.record?.items?.[0]?.summary || "", standing: team.standingSummary || "",
     games, teamKeys, next, source: "ESPN (calendario y fichas de partido públicas)",
   };

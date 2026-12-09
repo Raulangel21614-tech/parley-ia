@@ -686,7 +686,7 @@ const FUTURE_BG = (() => {
     <rect class="fhz" x="-60" y="${HZ - 0.8}" width="460" height="1.6" fill="url(#fhz)"/>
   </g>`;
 })();
-// ---------- Demo: «centro de control de IA deportiva». HUD holográfico alrededor del anillo, paneles laterales,
+// ---------- Demo: «centro de control de IA deportiva». HUD holográfico alrededor del anillo (sin marco: el usuario pidió quitar el cuadro),
 // barrido de radar, flujos de datos y suelo de rejilla con el círculo central de un campo. Decorativo: no muestra
 // cifras inventadas (los únicos datos reales de la escena son los partidos de los nodos).
 const AI_BG = (() => {
@@ -707,20 +707,6 @@ const AI_BG = (() => {
   let vlines = "", hlines = "";
   for (let i = -14; i <= 14; i++) vlines += `<path d="M${VPX} ${HZ}L${(VPX + i * 46).toFixed(1)} 760"/>`;
   for (let i = 0; i < 9; i++) hlines += `<path class="fgrid-h" style="--d:${(-i * 0.5).toFixed(2)}s" d="M-400 ${HZ}H740"/>`;
-  const panel = (x, flip) => {
-    let bars = "";
-    for (let i = 0; i < 7; i++) bars += `<rect class="ai-bar" x="${x + (flip ? -6 - i * 0 : 6)}" y="${240 + i * 13}" width="${(14 + rnd() * 22).toFixed(0)}" height="5" rx="1.5" style="--d:${(rnd() * 3).toFixed(2)}s;--t:${(1.6 + rnd() * 2.4).toFixed(2)}s;transform-origin:${flip ? x - 6 : x + 6}px 0;${flip ? "transform:scaleX(-1)" : ""}"/>`;
-    const sx = flip ? -1 : 1;
-    return `<g class="ai-panel">
-      <path d="M${x} 200v-14h${sx * 22}M${x} 360v14h${sx * 22}" fill="none" stroke="#5fc8ff" stroke-width="1.2" opacity=".7"/>
-      <path d="M${x} 210V350" stroke="#3a6bff" stroke-width=".6" stroke-dasharray="2 4" opacity=".6"/>
-      ${bars}
-      <circle cx="${x + sx * 18}" cy="${222}" r="7" fill="none" stroke="#5fc8ff" stroke-width=".8" opacity=".7"/>
-      <path class="ai-spin" d="M${x + sx * 18} 215a7 7 0 0 1 7 7" fill="none" stroke="#bfe8ff" stroke-width="1.3" style="transform-origin:${x + sx * 18}px 222px"/>
-      <path class="ai-stream" d="M${x + sx * 30} 200V380" stroke="#6fd0ff" stroke-width="1" stroke-dasharray="1 7" opacity=".7"/>
-      <path class="ai-stream s2" d="M${x + sx * 36} 200V380" stroke="#a88bff" stroke-width="1" stroke-dasharray="1 11" opacity=".6"/>
-    </g>`;
-  };
   return `<g class="future ai" aria-hidden="true">
     <defs>
       <linearGradient id="aisky" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="-160" y2="${HZ}"><stop offset="0" stop-color="#000208"/><stop offset=".5" stop-color="#030a26"/><stop offset=".85" stop-color="#0a1448"/><stop offset="1" stop-color="#1b1464"/></linearGradient>
@@ -744,10 +730,6 @@ const AI_BG = (() => {
       <g class="ai-rot"><path d="${arc(172, -2.6, -1.4)}M${arc(172, 0.4, 1.3).slice(1)}" stroke="#7fd6ff" stroke-width="2" opacity=".75"/></g>
       <g class="ai-rot rev"><path d="${arc(150, -0.9, 0.2)}M${arc(150, 2.0, 3.1).slice(1)}" stroke="#a78bff" stroke-width="1.4" opacity=".7"/></g>
       <g class="ai-sweep"><path d="M${CX} ${CY}L${CX + 182} ${CY}A182 91 0 0 0 ${(CX + 182 * Math.cos(-0.7)).toFixed(1)} ${(CY + 91 * Math.sin(-0.7)).toFixed(1)}Z" fill="url(#aisweep)" stroke="none"/></g>
-    </g>
-    ${panel(14, false)}${panel(326, true)}
-    <g class="ai-corners" fill="none" stroke="#5fc8ff" stroke-width="1.1" opacity=".75">
-      <path d="M20 104v-14h22M320 104v-14h-22"/>
     </g>
     <text x="170" y="164" text-anchor="middle" class="ai-label">${L("CENTRO DE CONTROL · IA DEPORTIVA", "CONTROL CENTER · SPORTS AI")}</text>
     <rect class="ai-scanline" x="-400" y="40" width="1140" height="46" fill="url(#aiscan)"/>
