@@ -208,12 +208,12 @@ function cardMarkup(m) {
 }
 
 // ---------------------------------------------------------------- animación conjunta
-const MAXV = 12000;
+const MAXV = 20000;
 
 // ---------------------------------------------------------------- corona dorada (detrás del título)
 // Mismo «material» que el anillo: cientos de filamentos de luz finos sobre una superficie 3D que gira despacio,
 // pero en tonos de oro. Superficie: aro de radio 1 alrededor del eje vertical con 5 puntas (altura h(θ)).
-const CROWN = { cx: 170, by: 132, S: 46, tilt: 0.42, F: 6, N: 340, K: 9 };
+const CROWN = { cx: 170, by: 132, S: 46, tilt: 0.42, F: 6, N: 560, K: 8 };
 const crownH = (t) => 0.42 + 0.62 * Math.pow((Math.cos(5 * t) + 1) / 2, 3.2);   // banda + 5 puntas
 const GOLD = [[1.0, 0.58, 0.08], [1.0, 0.68, 0.16], [1.0, 0.78, 0.3], [1.0, 0.88, 0.5]];
 const CROWN_SEED = Array.from({ length: 400 }, (_, i) => { const x = Math.sin(i * 12.9898) * 43758.5453; return x - Math.floor(x); });
@@ -387,7 +387,10 @@ export function startCore(arena, svg, reduceMotion, opts = {}) {
   const PC = (x, y, z) => { const yu = y * CC + z * CS, d = z * CC - y * CS, k = CROWN.F / (CROWN.F + d); return [CROWN.cx + x * k * CROWN.S, CROWN.by - yu * k * CROWN.S, 1 + d]; };
   const crownJit = new Float32Array(MAX_NODES * 20 * 2);
   function crown(ph, order) {
-    const rot = -ph * 0.12, R = CROWN.N, K = CROWN.K, sd = CROWN_SEED;   // gira al revés que el anillo
+    // gira al revés que el anillo; cada 4 s da un acelerón repentino (~0,7 s) y vuelve a su velocidad normal
+    const BURST = 4, B_LEN = 0.7, B_ANG = 2.6, bf = Math.min(1, (ph % BURST) / B_LEN);
+    const rot = -(ph * 0.12 + B_ANG * (Math.floor(ph / BURST) + bf * bf * (3 - 2 * bf)));
+    const R = CROWN.N, K = CROWN.K, sd = CROWN_SEED;
     // filamentos que suben por la superficie, un poco retorcidos (efecto vórtice como el anillo)
     for (let i = 0; i < R; i++) {
       const r0 = sd[i % 400], r1 = sd[(i * 7 + 3) % 400];
@@ -403,7 +406,7 @@ export function startCore(arena, svg, reduceMotion, opts = {}) {
         const p = PC(x, y, z);
         if (prev) {
           const front = z < 0 ? 1 : 0.38, ends = Math.pow(Math.sin(Math.PI * (s2 / K)), 0.6);
-          seg(prev, p, c[0], c[1], c[2], (0.3 + 0.45 * r1) * front * ends);
+          seg(prev, p, c[0], c[1], c[2], (0.4 + 0.5 * r1) * front * ends);
         }
         prev = p;
       }
@@ -420,11 +423,11 @@ export function startCore(arena, svg, reduceMotion, opts = {}) {
       }
     };
     rim(null, 0, 1); rim(null, 0.025, 0.6); rim(null, -0.025, 0.6); rim(null, 0.05, 0.3);
-    rim(0, 0, 1, 90); rim(0.04, 0.02, 0.6, 90); rim(0.1, 0.02, 0.5, 90); rim(0.3, 0.02, 0.5, 90); rim(0.36, 0.02, 0.35, 90);
+    rim(0, 0, 1, 90); rim(0.04, 0.02, 0.6, 90); rim(0.1, 0.02, 0.5, 90); rim(0.3, 0.02, 0.5, 90); rim(0.36, 0.02, 0.35, 90); rim(0.18, 0.015, 0.4, 90); rim(0.24, 0.015, 0.35, 90);
     // cuerpo dorado suave: resplandor a lo largo de la banda (le da volumen, como la luz del anillo)
     for (let k = 0; k < 24; k++) {
       const th = (k / 24) * Math.PI * 2 + rot, z = Math.sin(th);
-      push(PC(Math.cos(th), 0.2, z), 1.0, 0.6, 0.12, z < 0 ? 0.16 : 0.07, 26);
+      push(PC(Math.cos(th), 0.2, z), 1.0, 0.6, 0.12, z < 0 ? 0.24 : 0.1, 28);
     }
     // chispas que recorren la corona y joyas en las puntas
     for (let j = 0; j < 14; j++) {
@@ -451,7 +454,7 @@ export function startCore(arena, svg, reduceMotion, opts = {}) {
       push(c, 1.0, 0.97, 0.8, 0.95 * vis, 4.5);
     }
     // destello: cada pocos segundos un brillo recorre el borde de las puntas y la corona centellea
-    const fp = (ph % 4.2) / 1.1;
+    const fp = (ph % BURST) / 1.1;   // el destello acompaña al acelerón
     if (fp < 1) {
       const thg = rot + fp * Math.PI * 2, zg = Math.sin(thg), env = Math.sin(Math.PI * fp);
       const g = PC(Math.cos(thg), crownH(thg - rot), zg);
