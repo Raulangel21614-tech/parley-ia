@@ -18,7 +18,7 @@ function makeClick() {
 }
 
 export function tap(e) {
-  if (e.target.closest?.("#lock")) return;   // el teclado del código ya tiene su propio clic
+  if (e.target.closest?.("#lock, .nova")) return;   // el teclado del código y NOVA tienen sus propios sonidos
   try {
     ac = ac || new (window.AudioContext || window.webkitAudioContext)();
     if (ac.state === "suspended") ac.resume();

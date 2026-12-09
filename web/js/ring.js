@@ -410,9 +410,9 @@ export function mountRing(arena, reduceMotion, G = RING, extra = null) {
   let back, front;
   try { back = makeLayer(cb, 1, G); front = makeLayer(cf, -1, G); } catch (e) { console.warn("anillo WebGL:", e); }
   if (!back || !front) { back?.destroy(); front?.destroy(); arena.classList.add("no-gl"); return null; }
-  // Calidad: nivel 0 = por encima de la resolución nativa (supermuestreo 1,25×, hasta 3×: líneas finas más limpias);
+  // Calidad: nivel 0 = por encima de la resolución nativa (supermuestreo ~1,34×, hasta 4×: en iPhone 3× → 4×, líneas finas más limpias);
   // nivel 1 = nativa. Solo si el equipo no llega a ~40 fps sostenidos durante el arranque se baja de nivel, y después se fija.
-  const levelsFor = (DPR) => [{ dpr: Math.min(DPR * 1.25, 3), frac: 1 }, { dpr: Math.min(DPR, 3), frac: 1 }, { dpr: Math.min(DPR, 2.25), frac: 0.85 },
+  const levelsFor = (DPR) => [{ dpr: Math.min(DPR * 1.34, 4), frac: 1 }, { dpr: Math.min(DPR, 3), frac: 1 }, { dpr: Math.min(DPR, 2.25), frac: 0.85 },
                               { dpr: Math.min(DPR, 1.75), frac: 0.7 }, { dpr: 1.25, frac: 0.55 }, { dpr: 1, frac: 0.42 }];
   let LEVELS = levelsFor(window.devicePixelRatio || 1);
   let level = 0, W = 0, H = 0, lost = false;
@@ -476,7 +476,8 @@ export function mountRing(arena, reduceMotion, G = RING, extra = null) {
     const judging = (!extra?.lockQuality || (!locked && U.boost < 0.01)) && now - born > 1500;
     if (dt < 100 && judging) { acc += dt; frames++; }
     if (frames >= 90) {
-      const slow = acc / frames > 24;
+      // Por debajo de la nativa (nivel ≥1 → 2) solo baja si va de verdad lento (<30 fps): así no pierde nitidez por un tirón
+      const slow = acc / frames > (level >= 1 ? 34 : 24);
       if (slow && ++slowRuns >= 2 && level < LEVELS.length - 1) { level++; slowRuns = 0; resize(); }
       else if (!slow) { slowRuns = 0; if (extra?.lockQuality && ++judged >= 2) locked = true; }   // dos tandas seguidas a buen ritmo: se fija
       acc = 0; frames = 0;

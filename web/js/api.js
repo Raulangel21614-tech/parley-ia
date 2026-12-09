@@ -102,22 +102,24 @@ export async function getLive() {
  *  Lo usa el anillo del regalo mientras aún no hay parlay. Petición pequeña: solo la columna «sport». */
 export async function getAnalyzedSports() {
   if (fixtureMode) return [...new Set(fixtures.candidates.rows.map((r) => r.sport))];
-  const last = await rest("candidates?select=run_at&order=run_at.desc&limit=1");
+  const last = await rest("candidates?select=run_id,run_at&order=run_at.desc&limit=1");
   if (!last?.length) return [];
-  const rows = await rest(`candidates?select=sport&run_at=eq.${encodeURIComponent(last[0].run_at)}&light=neq.red&limit=500`);
+  const rows = await rest(`candidates?select=sport&${runFilter(last[0])}&light=neq.red&limit=500`);
   return [...new Set((rows || []).map((r) => r.sport).filter(Boolean))];
 }
+
+// run_at va primero porque tiene índice: filtrar solo por run_id agotaba el tiempo de la base de datos
+// (error 57014) mientras el servidor escribía una ejecución nueva, y Análisis se quedaba sin abrir.
+const runFilter = (r) => `run_at=eq.${encodeURIComponent(r.run_at)}&run_id=eq.${encodeURIComponent(r.run_id)}`;
 
 export async function getLatestCandidates() {
   if (fixtureMode) return fixtures.candidates;
   const last = await rest("candidates?select=run_id,run_at&order=run_at.desc&limit=1");
   if (!last?.length) return { run_at: null, rows: [] };
-  // Se filtra por run_at (con índice; toda una ejecución se guarda con la misma hora). Por run_id, sin índice,
-  // la tabla de 30 días superaba el tiempo límite de Supabase y Análisis se quedaba vacío.
-  const run = encodeURIComponent(last[0].run_at);
-  const rows = await rest(`candidates?select=*&run_at=eq.${run}&order=ev_per_contract.desc.nullslast&limit=500`);
+  const run = runFilter(last[0]);
+  const rows = await rest(`candidates?select=*&${run}&order=ev_per_contract.desc.nullslast&limit=500`);
   // Recuento completo (Supabase devuelve como máximo 1000 filas por petición): solo la columna del semáforo
-  const lights = await restAll(`candidates?select=light&run_at=eq.${run}&order=id`);
+  const lights = await restAll(`candidates?select=light&${run}&order=id`);
   const counts = { green: 0, yellow: 0, red: 0 };
   lights.forEach((r) => { if (counts[r.light] != null) counts[r.light]++; });
   return { run_at: last[0].run_at, rows: rows || [], total: lights.length, counts };

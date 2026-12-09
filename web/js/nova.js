@@ -4,6 +4,7 @@
 
 import { search, playerProfile, teamProfile, leagueBoard, summarize, numOf, statName, SPORT_NAME, LEAGUES } from "./nova-data.js";
 import { barChart, wireChart, fmt, fmtDay } from "./nova-chart.js";
+import { sfx } from "./nova-sfx.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const BLUE = ["#4fd2ff", "#2f5bff"], VIOLET = ["#c08bff", "#6d3cff"], GREEN = ["#5cf0b0", "#159a74"], RED = ["#ff7a8f", "#b02a48"];
@@ -49,6 +50,13 @@ function ensurePanel() {
   const input = panel.querySelector("input"), clear = panel.querySelector(".nv-clear");
   panel.querySelector(".nv-x").addEventListener("click", closeNova);
   panel.addEventListener("click", (e) => { if (e.target === panel) closeNova(); });
+  // Sonido en cada toque dentro de NOVA: las barras suenan más agudas cuanto más altas
+  panel.addEventListener("pointerdown", (e) => {
+    const bar = e.target.closest(".ng-bar");
+    if (bar) sfx("bar", +bar.dataset.r);
+    else if (e.target.closest(".nv-res, .nv-gt")) sfx("open");
+    else if (e.target.closest("button, .nv-hit")) sfx("tap");
+  });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && panel.classList.contains("on")) closeNova(); });
   let t = 0;
   input.addEventListener("input", () => {
@@ -78,6 +86,34 @@ export function closeNova() {
 const body = () => panel.querySelector(".nv-body");
 function setBody(html) { const b = body(); b.innerHTML = html; b.scrollTop = 0; return b; }
 const loading = (txt) => `<div class="nv-load"><div class="nv-scan"><i></i></div><span>${esc(txt)}</span></div>`;
+/** Los números grandes suben desde 0 hasta su valor real (solo números simples; «7-3» se deja tal cual). */
+function countUp(root) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  root.querySelectorAll(".nv-tile b, .nv-split b, .nv-hit em b").forEach((el) => {
+    const m = (el.dataset.v ??= el.textContent.trim()).match(/^([+-]?)(\d+(?:\.\d+)?)$/);
+    if (!m) return;
+    const to = parseFloat(m[2]), dec = (m[2].split(".")[1] || "").length, t0 = performance.now(), D = 900;
+    const step = (t) => {
+      const k = Math.min(1, (t - t0) / D), e = 1 - (1 - k) ** 3;
+      el.textContent = m[1] + (to * e).toFixed(dec);
+      if (k < 1 && el.isConnected) requestAnimationFrame(step);
+    };
+    el.textContent = m[1] + (0).toFixed(dec);
+    requestAnimationFrame(step);
+  });
+}
+/** Barras de frecuencia: «superó X en n de N partidos». */
+const hitRow = (label, k, n, i = 0, title = "") => {
+  const p = n ? k / n : 0;
+  return `<div class="nv-hit ${p >= 0.7 ? "good" : p <= 0.3 ? "bad" : ""}"${title ? ` title="${esc(title)}"` : ""}><span>${label}</span><div class="nv-hbar"><i style="--w:${Math.max(2, p * 100).toFixed(0)}%;--d:${(i * 0.08).toFixed(2)}s"></i></div><em><b>${k}</b> de ${n} · ${Math.round(p * 100)} %</em></div>`;
+};
+/** Líneas de referencia alrededor del promedio (como las de los mercados «X o más»). */
+const linesFor = (a) => {
+  if (a == null) return [];
+  if (a < 3) return [1, 2, 3];
+  const st = a >= 15 ? 5 : a >= 6 ? 2 : 1, r = (x) => Math.max(st, Math.round(x / st) * st);
+  return [...new Set([r(a * 0.8), r(a), r(a * 1.2)])];
+};
 const note = (txt, cls = "") => `<div class="nv-note ${cls}">${txt}</div>`;
 
 function home() {
@@ -130,6 +166,7 @@ async function openItem(it, back = null) {
     const b = setBody((back ? `<button type="button" class="nv-back">‹ Resultados</button>` : "") + html);
     b.querySelector(".nv-back")?.addEventListener("click", () => showResults(back));
     wire(b, d);
+    countUp(b);
   } catch (e) {
     if (my !== seq) return;
     setBody((back ? `<button type="button" class="nv-back">‹ Resultados</button>` : "") + note(`No se pudieron cargar los datos de ${esc(it.name)} (${esc(e.message)}).`, "err"));
@@ -171,7 +208,9 @@ function playerView(d) {
       <div class="nv-sec">Gráfica por partido</div>
       <div class="nv-ctrl"><div class="nv-stats">${d.keys.map((k, i) => `<button type="button" class="nv-pill${i === 0 ? " on" : ""}" data-k="${esc(k)}">${esc(statName(k, d.labels[d.names.indexOf(k)]))}</button>`).join("")}</div>
         <div class="nv-seg"><button type="button" data-n="5">5</button><button type="button" data-n="10" class="on">10</button></div></div>
-      <div class="nv-chart"></div><div class="nv-sum"></div>`
+      <div class="nv-chart"></div><div class="nv-sum"></div>
+      <div class="nv-sec">Frecuencia de líneas</div><div class="nv-lines" data-lines></div>
+      <div class="nv-split" data-split></div>`
     + seasonRow
     + `<div class="nv-src">Fuente: ${esc(d.source)}. ${lead ? `Su estadística principal: ${esc(statName(lead.k))} (${fmt(lead.s10.avg)} de promedio en 10 partidos).` : ""} Un partido sin participación no cuenta como cero.</div>`;
 }
@@ -187,6 +226,22 @@ function teamView(d) {
   const gfA = av(g10, "gf"), gaA = av(g10, "ga");
   // Promedios por partido de las estadísticas de equipo (últimos 5 con ficha)
   const statTiles = d.teamKeys.map((k) => { const s = summarize(g5, k, 5); return s.n ? tile(statName(k), fmt(s.avg), `máx ${fmt(s.max)} · mín ${fmt(s.min)}`) : ""; }).join("");
+  // Tendencias de los últimos 10 (todo calculado con sus marcadores reales)
+  const done = g10.filter((g) => g.gf != null && g.ga != null), N = done.length;
+  const cnt = (f) => done.filter(f).length;
+  let streak = "";
+  if (g10[0]?.res) { let k = 0; while (k < g10.length && g10[k].res === g10[0].res) k++; const r0 = g10[0].res, word = r0 === "W" ? "victoria" : r0 === "L" ? "derrota" : "empate";
+    streak = k > 1 ? `${k} ${word}s ${r0 === "D" ? "seguidos" : "seguidas"}` : `${word} en el último partido`; }
+  const totAvg = N ? done.reduce((a, g) => a + g.gf + g.ga, 0) / N : null;
+  const tl = totAvg != null ? Math.floor(totAvg) + 0.5 : null;
+  const trends = N ? (d.sport === "soccer"
+    ? [hitRow("+2.5", cnt((g) => g.gf + g.ga > 2.5), N, 0, "más de 2.5 goles en el partido"), hitRow("Ambos", cnt((g) => g.gf > 0 && g.ga > 0), N, 1, "ambos equipos marcan"),
+       hitRow("0 recib.", cnt((g) => g.ga === 0), N, 2, "portería a cero"), hitRow("Marcó", cnt((g) => g.gf > 0), N, 3, "marcó al menos un gol")]
+    : [hitRow(`+${fmt(tl)}`, cnt((g) => g.gf + g.ga > tl), N, 0, `total del partido por encima de ${tl}`), hitRow("Ganó", cnt((g) => g.res === "W"), N, 1),
+       hitRow(`+${fmt(Math.floor(gfA) + 0.5)}`, cnt((g) => g.gf > Math.floor(gfA) + 0.5), N, 2, `${unit.toLowerCase()} a favor por encima de ${Math.floor(gfA) + 0.5}`)]).join("") : "";
+  const trendBlock = N ? `<div class="nv-sec">Tendencias (últimos ${N})</div>
+      <div class="nv-sum">${d.sport === "soccer" ? "Más de 2.5 goles · ambos marcan · portería a cero · marcó" : `Total del partido (prom. ${fmt(totAvg)}) · victorias · ${unit.toLowerCase()} a favor`}${streak ? ` · Racha actual: <b>${esc(streak)}</b>` : ""}</div>
+      <div class="nv-lines">${trends}</div>` : "";
   let next = "";
   if (d.next) {
     const proj = gfA != null ? `<div class="nv-proj"><span>Proyección por promedios (últ. 10)</span><b>${unit} a favor ≈ ${fmt(gfA)} · en contra ≈ ${fmt(gaA)}</b><small>Estimación con sus promedios recientes, no un pronóstico garantizado.</small></div>` : "";
@@ -204,7 +259,7 @@ function teamView(d) {
         ${tile("Diferencia", gfA != null ? (gfA - gaA > 0 ? "+" : "") + fmt(gfA - gaA) : "—", "por partido")}</div>
       <div class="nv-sec">${unit}: a favor y en contra</div>
       <div class="nv-ctrl"><div></div><div class="nv-seg" data-for="gfga"><button type="button" data-n="5">5</button><button type="button" data-n="10" class="on">10</button></div></div>
-      <div class="nv-chart" data-chart="gfga"></div>`
+      <div class="nv-chart" data-chart="gfga"></div>` + trendBlock
     + (statTiles ? `<div class="nv-sec">Estadísticas por partido (últimos 5)</div><div class="nv-tiles">${statTiles}</div>
       <div class="nv-ctrl"><div class="nv-stats">${d.teamKeys.map((k, i) => `<button type="button" class="nv-pill${i === 0 ? " on" : ""}" data-k="${esc(k)}">${esc(statName(k))}</button>`).join("")}</div></div>
       <div class="nv-chart" data-chart="team"></div>` : "")
@@ -250,6 +305,20 @@ function wire(b, d) {
       box.innerHTML = barChart({ series: [{ name: statName(key), color: BLUE, values: gs.map((g) => numOf(g.v[key])) }], cols, avgLine: s.avg });
       wireChart(box, cols);
       const hiG = gs.find((g) => numOf(g.v[key]) === s.max), loG = gs.find((g) => numOf(g.v[key]) === s.min);
+      // Frecuencia: cuántas veces llegó a cada línea, y reparto local / visitante / consistencia
+      const vals = gs.map((g) => ({ v: numOf(g.v[key]), g })).filter((x) => x.v != null);
+      b.querySelector("[data-lines]").innerHTML = vals.length ? linesFor(s.avg).map((L, i) => hitRow(`${fmt(L)}+`, vals.filter((x) => x.v >= L).length, vals.length, i)).join("")
+        : `<div class="nv-sum">Sin datos de esta estadística.</div>`;
+      const avgOf = (xs) => (xs.length ? xs.reduce((a, x) => a + x.v, 0) / xs.length : null);
+      const loc = vals.filter((x) => x.g.local), vis = vals.filter((x) => !x.g.local);
+      const sd = vals.length > 1 ? Math.sqrt(vals.reduce((a, x) => a + (x.v - s.avg) ** 2, 0) / vals.length) : null;
+      const cv = sd != null && s.avg ? sd / s.avg : null;
+      const nextAbr = d.next?.name ? vals.filter((x) => x.g.abr && new RegExp(`\\b${x.g.abr}\\b`).test(d.next.name)) : [];
+      b.querySelector("[data-split]").innerHTML = vals.length ? `<div><span>Local</span><b>${fmt(avgOf(loc))}</b><small>${loc.length} part.</small></div>
+        <div><span>Visitante</span><b>${fmt(avgOf(vis))}</b><small>${vis.length} part.</small></div>
+        <div><span>Consistencia</span><b style="font-size:15px">${cv == null ? "—" : cv < 0.25 ? "Alta" : cv < 0.5 ? "Media" : "Baja"}</b><small>${sd == null ? "" : `±${fmt(sd)} de variación`}</small></div>
+        ${nextAbr.length ? `<div style="grid-column:1/-1"><span>Contra su próximo rival (${esc(nextAbr[0].g.abr)}) en estos partidos</span><b>${fmt(avgOf(nextAbr))}</b><small>${nextAbr.length} partido(s)</small></div>` : ""}` : "";
+      countUp(b.querySelector("[data-lines]")); countUp(b.querySelector("[data-split]"));
       b.querySelector(".nv-sum").innerHTML = s.n ? `<b>${fmt(s.avg)}</b> de promedio en ${s.n} partidos · total ${fmt(s.total)} · máx <b>${fmt(s.max)}</b>${hiG ? ` vs ${esc(hiG.abr)} (${esc(fmtDay(hiG.fecha))})` : ""} · mín <b>${fmt(s.min)}</b>${loG ? ` vs ${esc(loG.abr)}` : ""}` : "Sin datos de esta estadística en esos partidos.";
     };
     b.querySelectorAll(".nv-pill").forEach((p) => p.addEventListener("click", () => { b.querySelectorAll(".nv-pill").forEach((x) => x.classList.toggle("on", x === p)); key = p.dataset.k; draw(); }));

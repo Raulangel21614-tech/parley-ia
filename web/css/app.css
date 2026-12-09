@@ -955,3 +955,51 @@ body:has(#view .arena) .nova-btn.nova-float, body.nova-open .nova-btn.nova-float
   .ng::after, .ng *, .spark *, .prob-bar *, .calib * { animation: none !important; }
   .ng, .calib, .spark, .prob-bar { animation: chart-fade .6s ease-out both !important; }
 }
+/* ---- NOVA v39: gráficas animadas, toques con rebote, frecuencia de líneas ---- */
+.ng-bar { animation: ng-grow .75s cubic-bezier(.18,1.25,.4,1) both; animation-delay: var(--d); }
+@keyframes ng-grow { 0% { transform: scaleY(0); opacity: 0; } 60% { opacity: 1; } 100% { transform: none; opacity: 1; } }
+.ng-bar .ng-v { animation: ng-up .45s ease-out both; animation-delay: calc(var(--d) + .45s); }
+.ng-bar .ng-tag { animation: ng-tagpop .5s cubic-bezier(.2,1.6,.4,1) both; animation-delay: calc(var(--d) + .7s); transform-box: fill-box; transform-origin: 50% 100%; }
+@keyframes ng-up { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes ng-tagpop { from { opacity: 0; transform: scale(.2); } to { opacity: 1; transform: none; } }
+.ng-bar.hi rect { animation: ng-hi 2.2s ease-in-out 1.2s infinite; }
+@keyframes ng-hi { 0%, 100% { filter: drop-shadow(0 0 2px rgba(92,240,176,.7)); } 50% { filter: brightness(1.3) drop-shadow(0 0 7px #5cf0b0); } }
+.ng-bar rect { transform-box: fill-box; transform-origin: 50% 100%; transition: filter .2s; }
+.ng-bar.pop rect { animation: ng-pop .5s cubic-bezier(.2,1.7,.4,1); }
+@keyframes ng-pop { 0% { transform: scale(1, 1); } 30% { transform: scale(1.18, 1.1); filter: brightness(1.6) drop-shadow(0 0 6px #8ef0ff); } 100% { transform: none; } }
+.ng-bar.on rect { filter: brightness(1.25) drop-shadow(0 0 5px rgba(142,240,255,.8)); }
+.ng-grid { animation: ng-fade .5s ease-out both; }
+.ng-xl { animation: ng-fade .6s ease-out .25s both; }
+.ng-avgg { animation: ng-wipe .7s cubic-bezier(.3,.8,.3,1) both; animation-delay: .65s; transform-box: view-box; transform-origin: 0 0; }
+@keyframes ng-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ng-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.ng-trend { fill: none; stroke: #ffffff; stroke-opacity: .8; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1;
+  filter: drop-shadow(0 0 3px rgba(142,240,255,.9)); animation: ng-draw 1.1s ease-in-out .9s forwards; }
+@keyframes ng-draw { to { stroke-dashoffset: 0; } }
+.ng-trt { fill: #cfe6ff; font-size: 7px; font-weight: 700; opacity: 0; animation: ng-fade .4s ease-out 1.6s forwards; }
+.ng-sweep { pointer-events: none; animation: ng-sweep 4.5s ease-in-out 1.4s infinite; opacity: 0; }
+@keyframes ng-sweep { 0% { transform: translateX(0); opacity: 0; } 10% { opacity: 1; } 45% { transform: translateX(var(--sw)); opacity: 1; } 55%, 100% { transform: translateX(var(--sw)); opacity: 0; } }
+.ng-tip:not([hidden]) { animation: ng-up .3s ease-out; }
+.nv-chart { position: relative; overflow: hidden; }
+.nv-tile { animation: ng-up .45s ease-out both; }
+.nv-tiles > :nth-child(2) { animation-delay: .05s; } .nv-tiles > :nth-child(3) { animation-delay: .1s; } .nv-tiles > :nth-child(4) { animation-delay: .15s; }
+.nv-tiles > :nth-child(5) { animation-delay: .2s; } .nv-tiles > :nth-child(6) { animation-delay: .25s; } .nv-tiles > :nth-child(n+7) { animation-delay: .3s; }
+.nv-res, .nv-chip, .nv-pill, .nv-seg button, .nv-back, .nv-gt { transition: transform .12s; }
+.nv-res:active, .nv-chip:active, .nv-pill:active, .nv-seg button:active, .nv-gt:active { transform: scale(.95); }
+.nv-lines { margin-top: 10px; display: flex; flex-direction: column; gap: 7px; }
+.nv-hit { display: grid; grid-template-columns: 62px 1fr auto; align-items: center; gap: 10px; font-size: 12.5px; color: #c7d4f5; }
+.nv-hit > span { font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; }
+.nv-hbar { height: 10px; border-radius: 6px; background: rgba(255,255,255,.07); overflow: hidden; }
+.nv-hbar i { display: block; height: 100%; width: var(--w); border-radius: 6px; background: linear-gradient(90deg, #2f5bff, #4fd2ff); box-shadow: 0 0 10px rgba(79,210,255,.5);
+  transform-origin: 0 50%; animation: ng-bar-x .9s cubic-bezier(.2,.9,.3,1) both; animation-delay: var(--d, 0s); }
+.nv-hit.good .nv-hbar i { background: linear-gradient(90deg, #159a74, #5cf0b0); box-shadow: 0 0 10px rgba(92,240,176,.5); }
+.nv-hit.bad .nv-hbar i { background: linear-gradient(90deg, #b02a48, #ff7a8f); box-shadow: none; }
+.nv-hit em { font-style: normal; white-space: nowrap; } .nv-hit em b { font-size: 15px; color: #fff; }
+@keyframes ng-bar-x { from { transform: scaleX(0); } to { transform: none; } }
+.nv-split { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+.nv-split div { padding: 8px; border-radius: 12px; background: rgba(255,255,255,.04); text-align: center; animation: ng-up .45s ease-out both; }
+.nv-split span { display: block; font-size: 10.5px; color: #8ea3d6; font-weight: 700; } .nv-split b { font-size: 17px; color: #fff; } .nv-split small { display: block; font-size: 10px; color: #7f92c4; }
+@media (prefers-reduced-motion: reduce) {
+  .ng-bar, .ng-bar *, .ng-grid, .ng-xl, .ng-avgg, .ng-sweep, .ng-trt, .nv-tile, .nv-hbar i, .nv-split div { animation: none !important; }
+  .ng-trend { animation: none; stroke-dashoffset: 0; } .ng-trt { opacity: 1; } .ng-sweep { display: none; }
+}

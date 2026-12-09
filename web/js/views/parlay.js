@@ -166,7 +166,7 @@ function renderGift(el, parlay, legs) {
       confetti();
       const hint = arena.querySelector(".arena-hint");
       if (hint) hint.style.opacity = "0";
-      setTimeout(() => renderCards(el, parlay, legs, true), 900);
+      setTimeout(() => { if (gift.isConnected) renderCards(el, parlay, legs, true); }, 900);   // si ya cambió de pestaña, no tapar la otra
     }, 500);
   });
 }

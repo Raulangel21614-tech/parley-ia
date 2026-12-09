@@ -5,7 +5,7 @@ export function confetti({ count = 140, duration = 2600 } = {}) {
   c.id = "confetti";
   document.body.appendChild(c);
   const ctx = c.getContext("2d");
-  const dpr = Math.min(devicePixelRatio || 1, 2);
+  const dpr = Math.min(devicePixelRatio || 1, 3);
   const resize = () => { c.width = innerWidth * dpr; c.height = innerHeight * dpr; };
   resize();
   const colors = ["#d4ff3a", "#f2c35b", "#ffffff", "#38d39f", "#6cb8ff", "#ff6b5a"];
