@@ -203,7 +203,7 @@ const minimalTitle = (text, cx, y) => `<g class="mtitle" aria-hidden="true">
   <defs><linearGradient id="mt-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#e3e9f3"/><stop offset="1" stop-color="#b9c4d6"/></linearGradient></defs>
   <text x="${cx}" y="${y + 0.7}" text-anchor="middle" class="mt-edge">${text.toUpperCase()}</text>
   <text x="${cx}" y="${y}" text-anchor="middle" fill="url(#mt-fill)">${text.toUpperCase()}</text>
-  <path d="M${cx - 22} ${y + 9}H${cx + 22}" stroke="#ffffff" stroke-opacity=".45" stroke-width=".6" stroke-linecap="round"/></g>`;
+  <path d="M${cx - 18} ${y + 7}H${cx + 18}" stroke="#ffffff" stroke-opacity=".45" stroke-width=".6" stroke-linecap="round"/></g>`;
 const TITLE_Y = 150;          // línea base del título (coordenadas del SVG)
 const WORK_LANE = 374;        // los de atrás pasan delante del regalo para ayudar
 const GIFT_TOP = 240;         // por aquí sale la escalera del regalo
@@ -726,7 +726,7 @@ const AI_BG = (() => {
       <ellipse cx="${CX}" cy="${CY}" rx="182" ry="91" stroke="#ffffff" stroke-width=".5" opacity=".22"/>
       <g class="ai-rot"><path d="${arc(172, -2.6, -1.4)}M${arc(172, 0.4, 1.3).slice(1)}" stroke="#ffffff" stroke-width="1.2" stroke-linecap="round" opacity=".55"/></g>
     </g>
-    <text x="170" y="164" text-anchor="middle" class="ai-label">${L("CENTRO DE CONTROL · IA DEPORTIVA", "CONTROL CENTER · SPORTS AI")}</text>
+    <text x="170" y="191" text-anchor="middle" class="ai-label">${L("CENTRO DE CONTROL · IA DEPORTIVA", "CONTROL CENTER · SPORTS AI")}</text>
     <rect x="-400" y="${HZ}" width="1140" height="320" fill="url(#aifloor)"/>
     <g clip-path="url(#aifloor-clip)" stroke="url(#aigrid)" stroke-width=".6" fill="none">${vlines}${hlines}</g>
     <ellipse cx="${VPX}" cy="${HZ}" rx="260" ry="20" fill="url(#aicore)"/>
@@ -756,7 +756,7 @@ export function giftArena(state = "locked", sports = []) {
     </svg>
     ${RING_BACK}
     <svg viewBox="0 56 340 552" preserveAspectRatio="xMidYMid meet" class="arena-svg">
-      ${v2 ? minimalTitle(TITLE, 170, TITLE_Y - 8) : `<g class="ttl"><text class="ttl-full" x="170" y="${TITLE_Y}" text-anchor="middle">${TITLE}</text></g>`}
+      ${v2 ? minimalTitle(TITLE, 170, TITLE_Y + 22) : `<g class="ttl"><text class="ttl-full" x="170" y="${TITLE_Y}" text-anchor="middle">${TITLE}</text></g>`}
       ${back.map(runnerSvg).join("")}
       ${halo}
       ${gift}

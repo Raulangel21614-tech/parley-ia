@@ -713,7 +713,7 @@ html, body { touch-action: pan-x pan-y; overscroll-behavior: none; -webkit-text-
 .arena .mcard text { font-family: inherit; }
 .arena .mcard { filter: drop-shadow(0 5px 9px rgba(40, 55, 90, .16)); }
 /* Título minimalista «PARLAY DE HOY»: letra fina y espaciada, gris con filo blanco */
-.arena .mtitle text { font-family: "SF Pro Display", "Helvetica Neue", -apple-system, "Segoe UI", system-ui, sans-serif; font-size: 21px; font-weight: 200; letter-spacing: .2em; }
+.arena .mtitle text { font-family: "SF Pro Display", "Helvetica Neue", -apple-system, "Segoe UI", system-ui, sans-serif; font-size: 16px; font-weight: 200; letter-spacing: .22em; }
 .arena .mtitle .mt-edge { fill: #03123d; opacity: .35; }
 .arena .mlive { animation: mlive 1.4s ease-in-out infinite; }
 @keyframes mlive { 50% { opacity: .45; } }
