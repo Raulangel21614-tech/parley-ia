@@ -281,7 +281,8 @@ varying vec4 v_c;
 varying float v_d;
 void main() {
   if (u_side * v_d < 0.0) discard;
-  gl_FragColor = vec4(v_c.rgb * v_c.a, v_c.a * u_out);
+  // detrás (u_side > 0): cubre el fondo según su intensidad, para que los colores (el oro de la corona) se vean puros sobre el azul
+  gl_FragColor = vec4(v_c.rgb * v_c.a, v_c.a * (u_side > 0.0 ? 1.0 : u_out));
 }`;
 const DYN_FS_P = `
 precision mediump float;
@@ -293,7 +294,7 @@ void main() {
   float r = length(gl_PointCoord - 0.5);
   float a = v_c.a * smoothstep(0.5, 0.0, r);
   a = a * a * (1.6 - 0.6 * a);
-  gl_FragColor = vec4(v_c.rgb * a, a * u_out);
+  gl_FragColor = vec4(v_c.rgb * a, a * (u_side > 0.0 ? 1.0 : u_out));
 }`;
 
 function compile(gl, vs, fs) {

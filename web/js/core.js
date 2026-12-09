@@ -208,7 +208,15 @@ function cardMarkup(m) {
 }
 
 // ---------------------------------------------------------------- animación conjunta
-const MAXV = 6000;
+const MAXV = 12000;
+
+// ---------------------------------------------------------------- corona dorada (detrás del título)
+// Mismo «material» que el anillo: cientos de filamentos de luz finos sobre una superficie 3D que gira despacio,
+// pero en tonos de oro. Superficie: aro de radio 1 alrededor del eje vertical con 5 puntas (altura h(θ)).
+const CROWN = { cx: 170, by: 160, S: 46, tilt: 0.42, F: 6, N: 340, K: 9 };
+const crownH = (t) => 0.42 + 0.62 * Math.pow((Math.cos(5 * t) + 1) / 2, 3.2);   // banda + 5 puntas
+const GOLD = [[1.0, 0.58, 0.08], [1.0, 0.68, 0.16], [1.0, 0.78, 0.3], [1.0, 0.88, 0.5]];
+const CROWN_SEED = Array.from({ length: 400 }, (_, i) => { const x = Math.sin(i * 12.9898) * 43758.5453; return x - Math.floor(x); });
 
 /** Arranca el núcleo v2 en la escena. Devuelve { stop }. */
 export function startCore(arena, svg, reduceMotion, opts = {}) {
@@ -362,6 +370,8 @@ export function startCore(arena, svg, reduceMotion, opts = {}) {
       }
       if (wave > T) wave = -1;
     }
+    // --- corona de oro y sus rayos hacia cada partido que muestra el anillo (todo en la capa de atrás: d > 0)
+    crown(ph, order);
     const nLines = nV;
     // halos eléctricos en el borde del anillo (puntos grandes y tenues que laten)
     for (let h = 0; h < 10; h++) {
@@ -372,6 +382,99 @@ export function startCore(arena, svg, reduceMotion, opts = {}) {
     placeCards(order);
     return { data: data.subarray(0, nV * 8), nLines: countLines(nLines), nPoints: nV - countLines(nLines) };
   };
+  // Proyección de la corona (inclinada para ver el aro desde un poco arriba). Profundidad siempre > 0: lienzo de atrás.
+  const CC = Math.cos(CROWN.tilt), CS = Math.sin(CROWN.tilt);
+  const PC = (x, y, z) => { const yu = y * CC + z * CS, d = z * CC - y * CS, k = CROWN.F / (CROWN.F + d); return [CROWN.cx + x * k * CROWN.S, CROWN.by - yu * k * CROWN.S, 1 + d]; };
+  const crownJit = new Float32Array(MAX_NODES * 20 * 2);
+  function crown(ph, order) {
+    const rot = ph * 0.12, R = CROWN.N, K = CROWN.K, sd = CROWN_SEED;
+    // filamentos que suben por la superficie, un poco retorcidos (efecto vórtice como el anillo)
+    for (let i = 0; i < R; i++) {
+      const r0 = sd[i % 400], r1 = sd[(i * 7 + 3) % 400];
+      const th0 = (i / R) * Math.PI * 2 + rot * (0.8 + 0.4 * r1);
+      const len = 0.55 + 0.45 * r0, start = (1 - len) * sd[(i * 13 + 5) % 400];
+      const c = GOLD[i % 4];
+      let prev = null;
+      for (let s2 = 0; s2 <= K; s2++) {
+        const f = start + len * (s2 / K);
+        const th = th0 + 0.22 * (f - 0.5) + 0.03 * Math.sin(f * 6 + ph * 1.3 + i);
+        const rr = 1 + 0.035 * Math.sin(f * 9 + ph * 1.7 + r0 * 40);
+        const x = rr * Math.cos(th), z = rr * Math.sin(th), y = f * crownH(th);
+        const p = PC(x, y, z);
+        if (prev) {
+          const front = z < 0 ? 1 : 0.38, ends = Math.pow(Math.sin(Math.PI * (s2 / K)), 0.6);
+          seg(prev, p, c[0], c[1], c[2], (0.3 + 0.45 * r1) * front * ends);
+        }
+        prev = p;
+      }
+    }
+    // contorno de las puntas y aros de la base: lo que hace que se lea como corona
+    const rim = (yf, off, a, steps = 120) => {
+      let prev = null;
+      for (let k = 0; k <= steps; k++) {
+        const th = (k / steps) * Math.PI * 2 + rot, rr = 1 + off;
+        const x = rr * Math.cos(th), z = rr * Math.sin(th), y = yf === null ? crownH(th) : yf;
+        const p = PC(x, y, z);
+        if (prev) seg(prev, p, 1.0, 0.8, 0.34, a * (z < 0 ? 1 : 0.5));
+        prev = p;
+      }
+    };
+    rim(null, 0, 1); rim(null, 0.025, 0.6); rim(null, -0.025, 0.6); rim(null, 0.05, 0.3);
+    rim(0, 0, 1, 90); rim(0.04, 0.02, 0.6, 90); rim(0.1, 0.02, 0.5, 90); rim(0.3, 0.02, 0.5, 90); rim(0.36, 0.02, 0.35, 90);
+    // cuerpo dorado suave: resplandor a lo largo de la banda (le da volumen, como la luz del anillo)
+    for (let k = 0; k < 24; k++) {
+      const th = (k / 24) * Math.PI * 2 + rot, z = Math.sin(th);
+      push(PC(Math.cos(th), 0.2, z), 1.0, 0.6, 0.12, z < 0 ? 0.16 : 0.07, 26);
+    }
+    // chispas que recorren la corona y joyas en las puntas
+    for (let j = 0; j < 14; j++) {
+      const th = sd[j * 11 % 400] * Math.PI * 2 + rot, f = (ph * (0.25 + 0.2 * sd[j * 5 % 400]) + sd[j * 3 % 400]) % 1;
+      const z = Math.sin(th);
+      push(PC(Math.cos(th), f * crownH(th), z), 1.0, 0.95, 0.75, z < 0 ? 0.9 : 0.35, 2.6);
+    }
+    for (let t = 0; t < 5; t++) {
+      const th = (t / 5) * Math.PI * 2, thr = th + rot, z = Math.sin(thr);
+      const p = PC(Math.cos(thr), crownH(th) + 0.06, z), fl = 0.6 + 0.4 * Math.sin(ph * 3 + t * 1.7);
+      push(p, 1.0, 0.75, 0.3, (z < 0 ? 0.55 : 0.22) * fl, 22);
+      push(p, 1.0, 0.97, 0.85, z < 0 ? 0.95 : 0.4, 6);
+    }
+    push([CROWN.cx, CROWN.by - 18, 1], 1.0, 0.7, 0.25, 0.18, 120);   // resplandor dorado suave
+    // rayos corona → partido: mismo dibujo que los del anillo (hilo base, filamento eléctrico, pulso, partículas)
+    for (const nd of order) {
+      if (!nd.N) continue;
+      const i = nd.i, N = nd.N;
+      const sx = CROWN.cx + CROWN.S * 0.75 * clamp((N[0] - CROWN.cx) / 130, -1, 1);
+      const A = [sx, CROWN.by + 4, 1];
+      const dx = N[0] - A[0], dy = N[1] - A[1], L2 = Math.hypot(dx, dy) || 1, nx = -dy / L2, ny = dx / L2;
+      const bow = (i % 2 ? 1 : -1) * Math.min(18, L2 * 0.08);
+      nd.cdis = (nd.cdis ?? Math.random() * 3) - Math.max(0, Math.min(0.1, ph - (nd.cph ?? ph)));
+      nd.cph = ph;
+      const strike = nd.cdis < 0 && nd.cdis > -0.16;
+      if (nd.cdis < -0.16) nd.cdis = 1.8 + Math.random() * 2.2;
+      if (Math.floor(ph * 14) !== nd.ctk) { nd.ctk = Math.floor(ph * 14); for (let q = 0; q < 40; q++) crownJit[i * 40 + q] = Math.random() * 2 - 1; }
+      const M = 18, pulse = (ph * 0.7 + i * 0.31) % 1;
+      let prevB = null, prevJ = null;
+      for (let s2 = 0; s2 <= M; s2++) {
+        const t = s2 / M, bump = Math.sin(Math.PI * t);
+        const bx = A[0] + dx * t + nx * bow * bump, by = A[1] + dy * t + ny * bow * bump;
+        const j = crownJit[i * 40 + s2 * 2] * 3.2 * bump;
+        const pb = [bx, by, 1], pj = [bx + nx * j, by + ny * j, 1];
+        if (prevB) {
+          const glow = Math.exp(-(((t - pulse) / 0.07) ** 2));
+          seg(prevB, pb, 1.0, 0.66 + 0.3 * glow, 0.14 + 0.5 * glow, 0.4 + 0.6 * glow);
+          const ja = strike ? 0.95 : 0.22 + 0.25 * (crownJit[i * 40 + s2 * 2] > 0.2 ? 1 : 0);
+          seg(prevJ, pj, 1.0, strike ? 0.95 : 0.78, strike ? 0.75 : 0.3, ja);
+        }
+        prevB = pb; prevJ = pj;
+      }
+      for (let q = 0; q < 3; q++) {
+        const t = (ph * 0.45 + q / 3 + i * 0.2) % 1, bump = Math.sin(Math.PI * t);
+        push([A[0] + dx * t + nx * bow * bump, A[1] + dy * t + ny * bow * bump, 1], 1.0, 0.9, 0.6, 0.85, 3.2);
+      }
+      const fl = 0.55 + 0.45 * Math.sin(ph * 5 + i * 1.3);
+      push(A, 1.0, 0.8, 0.35, strike ? 1 : 0.55 * fl, strike ? 14 : 7);
+    }
+  }
   // Los puntos se han ido metiendo entre las líneas: reordenar para que las líneas queden primero
   const tmp = new Float32Array(MAXV * 8);
   function countLines(_n) {
