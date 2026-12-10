@@ -28,8 +28,9 @@ window.__scroller = scroller;
 
 // Tema (oscuro por defecto)
 // v43: el diseño blanco (cristal estilo Apple) pasa a ser el normal; se aplica una vez aunque antes se hubiera elegido oscuro
-if (!localStorage.getItem("glass43")) { localStorage.setItem("theme", "light"); localStorage.setItem("glass43", "1"); }
-const theme = localStorage.getItem("theme") || "light";
+// Modo oscuro activado por defecto (una vez para todos); luego cada persona lo cambia en Configuración
+if (!localStorage.getItem("dark61")) { localStorage.setItem("theme", "dark"); localStorage.setItem("dark61", "1"); }
+const theme = localStorage.getItem("theme") || "dark";
 document.documentElement.dataset.theme = theme;
 
 const ROUTES = {

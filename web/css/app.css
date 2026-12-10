@@ -1194,29 +1194,14 @@ body:has(.arena) .view > .page-head.page-head.page-head { z-index: 41; pointer-e
 :root[data-theme] body:has(.arena) { background: #0a2a86; }                     /* azul detrás de la barra translúcida */
 
 /* ============ v50 · Puertas de entrada de filamentos de luz (material de la rueda) con deportistas, y código en un rectángulo flotante ============ */
-.lock { background: #020a4a; }
-.lock .door { background:
-    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='160'><g fill='none' stroke-linecap='round'><path d='M-10 30C30 0 70 60 150 20' stroke='%2390c0ff' stroke-opacity='.35' stroke-width='.7'/><path d='M-10 70C40 40 90 110 150 64' stroke='%23b8d6ff' stroke-opacity='.28' stroke-width='.5'/><path d='M-10 112C20 92 80 150 150 104' stroke='%2370a8ff' stroke-opacity='.4' stroke-width='.8'/><path d='M-10 150C50 120 100 170 150 140' stroke='%23d6e8ff' stroke-opacity='.22' stroke-width='.5'/></g><g fill='%23e6f1ff'><circle cx='38' cy='22' r='.9'/><circle cx='104' cy='88' r='.7'/><circle cx='70' cy='134' r='1'/></g></svg>"),
-    radial-gradient(120% 70% at 50% 50%, #1238c8 0%, #0a22a0 45%, #04115e 100%);
-  box-shadow: inset 0 0 60px rgba(1,6,40,.75); animation: door-fil 9s linear infinite; }
-@keyframes door-fil { to { background-position: 0 160px, 0 0; } }
-.lock .door::before, .lock .door::after, .lock .door-panel, .lock .hinge, .lock .knob { display: none; }
-.lock .door-fil { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen;
-  background: repeating-linear-gradient(115deg, transparent 0 22px, rgba(120,180,255,.10) 23px, transparent 25px),
-              repeating-linear-gradient(65deg, transparent 0 30px, rgba(160,205,255,.07) 31px, transparent 33px); }
-.lock .door-edge { position: absolute; top: 0; bottom: 0; width: 2px; background: linear-gradient(180deg, transparent, #9cc8ff 20%, #fff 50%, #9cc8ff 80%, transparent);
-  box-shadow: 0 0 12px 3px rgba(110,170,255,.8); }
-.lock .door-l .door-edge { right: 0; } .lock .door-r .door-edge { left: 0; }
+
+ 
 /* Rostros: cuadrantes de una misma imagen; bordes desvanecidos y un barrido de luz como el de la rueda */
-.lock .ath { position: absolute; left: -6%; right: -6%; height: 46%; pointer-events: none;
-  background: url("../img/deportistas.webp") no-repeat; background-size: 200% auto;
-  -webkit-mask-image: radial-gradient(closest-side, #000 62%, transparent 100%); mask-image: radial-gradient(closest-side, #000 62%, transparent 100%);
-  filter: saturate(1.15) drop-shadow(0 0 10px rgba(255,190,90,.25)); animation: ath-float 6s ease-in-out infinite, ath-glow 4s ease-in-out infinite; }
-.lock .ath:nth-of-type(2) { top: 1%; } .lock .ath:nth-of-type(3) { bottom: 1%; animation-delay: -3s, -2s; }
-.lock .ath.q0 { background-position: 0 0; } .lock .ath.q1 { background-position: 100% 0; }
-.lock .ath.q2 { background-position: 0 100%; } .lock .ath.q3 { background-position: 100% 100%; }
-@keyframes ath-float { 50% { transform: translateY(-8px); } }
-@keyframes ath-glow { 50% { filter: saturate(1.3) brightness(1.15) drop-shadow(0 0 16px rgba(255,190,90,.45)); } }
+
+ 
+ 
+ 
+
 /* Código: rectángulo de cristal azul en el centro, flotando */
 .lock .lock-ui { border-radius: 24px; padding: 16px 20px 20px; gap: 8px;
   background: rgba(10,34,140,.38); border: 1px solid rgba(170,205,255,.45);
@@ -1237,27 +1222,19 @@ body:has(.arena) .view > .page-head.page-head.page-head { z-index: 41; pointer-e
 .lock .lock-title { font-size: 19px; } .lock .lock-sub { font-size: 13px; }
 .lock .pin { gap: 9px; margin: 4px 0 8px; } .lock .pin-box { width: 42px; height: 50px; font-size: 24px; border-radius: 10px; }
 .lock .pad { grid-template-columns: repeat(3, 54px); gap: 8px 16px; } .lock .pad button { width: 54px; height: 54px; font-size: 22px; }
-.lock .ath { height: 40%; } .lock .ath:nth-of-type(2) { top: -1%; } .lock .ath:nth-of-type(3) { bottom: -1%; }
-.lock .ath { height: auto; aspect-ratio: 1199 / 1312; }   /* misma proporción que cada cuarto de la imagen: no asoman las otras caras */
+  
+   /* misma proporción que cada cuarto de la imagen: no asoman las otras caras */
 /* v51: sin línea azul en la junta y rostros más hacia dentro (lejos de las esquinas) */
-.lock .door-edge { display: none; }
-.lock .ath { left: 4%; right: 4%; }
-.lock .ath:nth-of-type(2) { top: 6%; } .lock .ath:nth-of-type(3) { bottom: 2%; }
+
+ 
 /* v52: puertas hasta el borde de abajo (también bajo la barrita del iPhone), sin sombra oscura en los bordes */
-html:has(#lock), body:has(#lock) { background: #0a22a0; }
-.lock .door { box-shadow: none; }
+
 /* rectángulo del código más pequeño */
 .lock .lock-ui { padding: 10px 12px 12px; gap: 2px; border-radius: 20px; }
 .lock .lock-title { font-size: 16px; } .lock .lock-sub { font-size: 11.5px; min-height: 15px; }
 .lock .pin { gap: 7px; margin: 3px 0 7px; } .lock .pin-box { width: 34px; height: 42px; font-size: 20px; border-radius: 9px; }
 .lock .pad { grid-template-columns: repeat(3, 46px); gap: 7px 13px; } .lock .pad button { width: 46px; height: 46px; font-size: 19px; }
 /* rostros más grandes y hechos de luz como la rueda: tono azul, lo oscuro se funde y solo brillan los hilos */
-.lock .ath { left: -14%; right: -14%; mix-blend-mode: screen;
-  filter: grayscale(1) sepia(1) hue-rotate(178deg) saturate(3.2) brightness(1.25) contrast(1.35) drop-shadow(0 0 10px rgba(120,180,255,.55));
-  animation: ath-float 6s ease-in-out infinite, ath-glow2 4s ease-in-out infinite; }
-.lock .ath:nth-of-type(3) { animation-delay: -3s, -2s; }
-
-@keyframes ath-glow2 { 50% { filter: grayscale(1) sepia(1) hue-rotate(178deg) saturate(3.6) brightness(1.5) contrast(1.35) drop-shadow(0 0 18px rgba(150,200,255,.8)); } }
 
 /* v53 · iPhone: con la barra de la hora "black-translucent" la app llena toda la pantalla (con "default" iOS dejaba una franja abajo).
    La hora va en blanco, así que en las pantallas claras se pinta una franja azul detrás de ella. */
@@ -1266,35 +1243,18 @@ html:has(#lock), body:has(#lock) { background: #0a22a0; }
 :root[data-theme] body:not(:has(.arena)) .topbar.topbar .brand-name { color: #fff; } :root[data-theme] body:not(:has(.arena)) .topbar.topbar .brand-sub { color: rgba(255,255,255,.72); }
 :root[data-theme] body:not(:has(.arena)) .topbar.topbar .icon-btn { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.22); color: #fff; }
 /* Entrada: caras arriba y abajo, código compacto en medio, sin taparse */
-.lock .ath { left: -6%; right: -6%; }
-.lock .ath:nth-of-type(2) { top: var(--safe-top); } .lock .ath:nth-of-type(3) { bottom: 0; }
+
+ 
 .lock .lock-ui { padding: 8px 12px 10px; }
 .lock .pin { margin: 2px 0 6px; } .lock .pin-box { width: 32px; height: 38px; font-size: 18px; }
 .lock .pad { grid-template-columns: repeat(3, 42px); gap: 6px 12px; } .lock .pad button { width: 42px; height: 42px; font-size: 18px; }
 
 /* ============ v54 · Entrada: pantalla negra, futurista y minimalista ============ */
-html:has(#lock), body:has(#lock) { background: #000; }
-.lock { background: #000; }
-.lock .door { background: #000; animation: none; box-shadow: none; --cx: 100%; }
-.lock .door-r { --cx: 0%; }
-.lock .ath, .lock .door-fil, .lock .door-edge { display: none; }
-.lock .door-fx { position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(circle at var(--cx) 50%, rgba(40,90,200,.16), transparent 55%),
-              radial-gradient(rgba(150,190,255,.22) 1px, transparent 1.5px) 0 0 / 22px 22px;
-  -webkit-mask-image: radial-gradient(120% 75% at var(--cx) 50%, #000 30%, transparent 80%); mask-image: radial-gradient(120% 75% at var(--cx) 50%, #000 30%, transparent 80%); }
+
 /* anillo fino y arco que gira, centrados en la junta de las puertas */
-.lock .door-fx::before, .lock .door-fx::after { content: ""; position: absolute; top: 50%; left: var(--cx); width: 340px; height: 340px; margin: -170px 0 0 -170px; border-radius: 50%; }
-.lock .door-fx::before { border: 1px solid rgba(120,170,255,.16); box-shadow: 0 0 40px rgba(60,120,255,.08) inset; }
-.lock .door-fx::after { border: 1.5px solid transparent; border-top-color: #6fb1ff; border-right-color: rgba(111,177,255,.25);
-  filter: drop-shadow(0 0 6px rgba(111,177,255,.9)); animation: lk-spin 6s linear infinite; }
-@keyframes lk-spin { to { transform: rotate(360deg); } }
+
 /* línea de escaneo que baja despacio */
-.lock .door::after { display: block; content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: none; z-index: 1;
-  background-image: linear-gradient(90deg, transparent, rgba(140,190,255,.55) 50%, transparent); transform: none; opacity: 1;
-  box-shadow: 0 0 10px rgba(110,170,255,.6); animation: lk-scan 7s ease-in-out infinite; }
-.lock .door-l::after { background-image: linear-gradient(90deg, transparent, rgba(140,190,255,.55)); }
-.lock .door-r::after { background-image: linear-gradient(90deg, rgba(140,190,255,.55), transparent); }
-@keyframes lk-scan { 0% { top: 8%; opacity: 0; } 15%, 85% { opacity: 1; } 100% { top: 92%; opacity: 0; } }
+
 /* código: cristal oscuro */
 .lock .lock-ui { background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.12);
   box-shadow: 0 1px 0 rgba(255,255,255,.08) inset, 0 30px 60px -20px rgba(0,0,0,.9), 0 0 40px rgba(60,120,255,.12); }
@@ -1308,9 +1268,9 @@ html:has(#lock), body:has(#lock) { background: #000; }
 
 /* v56 · iPhone (iOS 26): bajo la barra de pestañas iOS deja un hueco que pinta el color de fondo de la página.
    Ese color se iguala al de la barra, así la barra llega visualmente hasta el borde de abajo. */
-:root[data-theme] { background: #eef1f6; }
+:root[data-theme] { background: var(--bg); }
 :root[data-theme]:has(.arena) { background: #01040f; }   /* barra azul translúcida sobre el borde negro */
-:root[data-theme]:has(#lock) { background: #000; }
+:root[data-theme]:has(#lock) { background: #060c22; }
 body:has(.arena) .tabbar { background: rgba(6,22,80,.55); }
 
 /* v57 · con el hueco de iOS 26 la barra de pestañas va pegada al borde útil, sin margen extra abajo */
@@ -1330,3 +1290,17 @@ body:has(.arena) .tabbar a { text-shadow: 0 1px 6px rgba(0,0,0,.8); }
 @media (prefers-reduced-motion: reduce) { .tabbar a { animation: none; } }
 /* pantallas claras: el contenido se desvanece al llegar abajo (sin bordes ni barra) para que los botones se lean */
 :root[data-theme="light"] body:not(:has(.arena)) .tabbar.tabbar { background: linear-gradient(to top, var(--bg) 45%, color-mix(in srgb, var(--bg) 70%, transparent) 75%, transparent); }
+
+/* ============ v61 · Puerta original (césped, tableros, bisagras y tirador) pero en azul; código más grande ============ */
+.lock { background: #060c22; }
+.door { filter: hue-rotate(100deg) saturate(1.35) brightness(.85); }                 /* el verde del césped pasa a azul */
+.door .knob, .door .hinge { filter: hue-rotate(-100deg); }            /* el latón y el hierro conservan su color */
+.lock.open .door-l, .lock.open .door-r { filter: hue-rotate(100deg) saturate(1.35) brightness(.42); }
+.lock .lock-ui { padding: 18px 22px 22px; gap: 8px; border-radius: 24px; background: rgba(4,10,30,.55); }
+.lock .lock-logo { display: block; width: 50px; height: 50px; }
+.lock .lock-title { font-size: 22px; } .lock .lock-sub { font-size: 14px; min-height: 18px; }
+.lock .pin { gap: 11px; margin: 4px 0 10px; } .lock .pin-box { width: 48px; height: 58px; font-size: 26px; border-radius: 12px; }
+.lock .pad { grid-template-columns: repeat(3, 62px); gap: 10px 18px; } .lock .pad button { width: 62px; height: 62px; font-size: 25px; }
+@media (max-height: 640px) { .lock .pad { grid-template-columns: repeat(3, 54px); } .lock .pad button { width: 54px; height: 54px; } .lock .lock-logo { display: none; } }
+/* pestañas flotantes: desvanecido del color de la página también en modo oscuro */
+:root[data-theme] body:not(:has(.arena)) .tabbar.tabbar { background: linear-gradient(to top, var(--bg) 45%, color-mix(in srgb, var(--bg) 70%, transparent) 75%, transparent); }

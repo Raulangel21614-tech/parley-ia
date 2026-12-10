@@ -83,8 +83,8 @@ function doorSound() {
   playBuffer(creakBuf, 0.9);
 }
 
-// Puertas negras minimalistas: malla de puntos, anillo con arco que gira y línea de escaneo (cada hoja dibuja su mitad)
-const leaf = `<i class="door-fx"></i>`;
+const leaf = `<i class="door-panel p1"></i><i class="door-panel p2"></i><i class="door-panel p3"></i>
+  <i class="hinge h1"></i><i class="hinge h2"></i><span class="knob"></span>`;
 
 /** Al salir de la app: cerrar las puertas ya (así al volver, y en el selector de apps, no se ve nada). */
 export function relock() {
