@@ -278,6 +278,7 @@ export function startArena(root) {
   const v2 = arenaEl?.classList.contains("core2");
   const isDemo = v2;   // aprobado: el centro de control, los rayos múltiples y la onda van en la pantalla principal
   if (arenaEl && v2) startCore(arenaEl, svg, reduceMotion, { demo: isDemo });
+  if (arenaEl && v2) codeRain(arenaEl.querySelector(".code-rain"), reduceMotion);
   if (arenaEl) mountNova(arenaEl);   // NOVA: búsqueda y análisis deportivo
   else if (arenaEl) mountRing(arenaEl, reduceMotion);
   // Objetos deportivos que el anillo atrae (en la v2 los sustituyen los nodos de partidos)
@@ -757,6 +758,7 @@ export function giftArena(state = "locked", sports = []) {
     <svg viewBox="0 36 340 572" preserveAspectRatio="xMidYMid meet" class="arena-bg" aria-hidden="true">${DEFS}
       ${v2 ? AI_BG : `${STADIUM}${GRASS}`}
     </svg>
+    ${v2 ? `<canvas class="code-rain" aria-hidden="true"></canvas>` : ""}
     ${RING_BACK}
     <svg viewBox="0 36 340 572" preserveAspectRatio="xMidYMid meet" class="arena-svg">
       ${v2 ? minimalTitle(TITLE, 170, TITLE_Y) : `<g class="ttl"><text class="ttl-full" x="170" y="${TITLE_Y}" text-anchor="middle">${TITLE}</text></g>`}
@@ -773,4 +775,40 @@ export function giftArena(state = "locked", sports = []) {
     ${arenaMode === "demo" ? `<div class="core-tag">DEMO · ${L("núcleo 3D con partidos de Kalshi", "3D core with Kalshi games")}</div>` : ""}` : ""}
     ${state === "ready" ? `<div class="arena-hint">${L("¡Parlay listo! <b>Toca el regalo</b>", "Parlay ready! <b>Tap the gift</b>")}</div>` : ""}
   </div>`;
+}
+
+/** Lluvia de código estilo hacker en el fondo: caracteres color cristal, muy transparentes. Se para sola al salir de la pantalla. */
+function codeRain(cv, still) {
+  if (!cv) return;
+  const ctx = cv.getContext("2d"), dpr = Math.min(2, devicePixelRatio || 1), FS = 14, TRAIL = 16;
+  const CH = "01アイウエオカキクケコサシスセソタチツテトナニヌネノ0123456789ABCDEF<>{}[]=+*#$%";
+  const pick = () => CH[(Math.random() * CH.length) | 0];
+  let cols = [], w = 0, h = 0, last = 0;
+  const size = () => {
+    w = cv.clientWidth; h = cv.clientHeight;
+    cv.width = w * dpr; cv.height = h * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    cols = Array.from({ length: Math.ceil(w / (FS * 1.15)) }, () => ({ y: Math.random() * h, v: 0.6 + Math.random() * 1.6, s: Array.from({ length: TRAIL }, pick), a: 0.35 + Math.random() * 0.65 }));
+  };
+  const draw = (t) => {
+    if (!cv.isConnected) return;               // la pantalla cambió: fin
+    if (cv.clientWidth !== w || cv.clientHeight !== h) size();
+    if (t - last > 33) {                          // ~30 fotogramas por segundo bastan
+      last = t;
+      ctx.clearRect(0, 0, w, h);
+      ctx.font = `${FS}px ui-monospace, Menlo, monospace`;
+      cols.forEach((c, i) => {
+        if (!still) { c.y += c.v * 2.2; if (c.y - TRAIL * FS > h) { c.y = -Math.random() * h * 0.5; c.v = 0.6 + Math.random() * 1.6; } }
+        if (Math.random() < 0.06) c.s[(Math.random() * TRAIL) | 0] = pick();
+        for (let k = 0; k < TRAIL; k++) {
+          const y = c.y - k * FS, fade = 1 - k / TRAIL;
+          if (y < -FS || y > h + FS) continue;
+          // cabeza blanca cristal; la cola se vuelve azul hielo y se desvanece
+          ctx.fillStyle = k === 0 ? `rgba(235,248,255,${0.42 * c.a})` : `rgba(170,215,255,${0.2 * fade * fade * c.a})`;
+          ctx.fillText(c.s[k], i * FS * 1.15 + 2, y);
+        }
+      });
+    }
+    if (!still) requestAnimationFrame(draw);
+  };
+  size(); requestAnimationFrame(draw);
 }
