@@ -780,14 +780,14 @@ export function giftArena(state = "locked", sports = []) {
 /** Lluvia de código estilo hacker en el fondo: caracteres color cristal, muy transparentes. Se para sola al salir de la pantalla. */
 function codeRain(cv, still) {
   if (!cv) return;
-  const ctx = cv.getContext("2d"), dpr = Math.min(2, devicePixelRatio || 1), FS = 14, TRAIL = 16;
+  const ctx = cv.getContext("2d"), dpr = Math.min(2, devicePixelRatio || 1), FS = 14, TRAIL = 20, GAP = 1.0;
   const CH = "01アイウエオカキクケコサシスセソタチツテトナニヌネノ0123456789ABCDEF<>{}[]=+*#$%";
   const pick = () => CH[(Math.random() * CH.length) | 0];
   let cols = [], w = 0, h = 0, last = 0;
   const size = () => {
     w = cv.clientWidth; h = cv.clientHeight;
     cv.width = w * dpr; cv.height = h * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    cols = Array.from({ length: Math.ceil(w / (FS * 1.15)) }, () => ({ y: Math.random() * h, v: 0.6 + Math.random() * 1.6, s: Array.from({ length: TRAIL }, pick), a: 0.35 + Math.random() * 0.65 }));
+    cols = Array.from({ length: Math.ceil(w / (FS * GAP)) }, () => ({ y: Math.random() * (h + TRAIL * FS), v: 1.2 + Math.random() * 2.2, s: Array.from({ length: TRAIL }, pick), a: 0.55 + Math.random() * 0.45 }));
   };
   const draw = (t) => {
     if (!cv.isConnected) return;               // la pantalla cambió: fin
@@ -797,14 +797,14 @@ function codeRain(cv, still) {
       ctx.clearRect(0, 0, w, h);
       ctx.font = `${FS}px ui-monospace, Menlo, monospace`;
       cols.forEach((c, i) => {
-        if (!still) { c.y += c.v * 2.2; if (c.y - TRAIL * FS > h) { c.y = -Math.random() * h * 0.5; c.v = 0.6 + Math.random() * 1.6; } }
+        if (!still) { c.y += c.v * 2.4; if (c.y - TRAIL * FS > h) { c.y = -Math.random() * 120; c.v = 1.2 + Math.random() * 2.2; } }   // vuelve a caer enseguida: lluvia constante
         if (Math.random() < 0.06) c.s[(Math.random() * TRAIL) | 0] = pick();
         for (let k = 0; k < TRAIL; k++) {
           const y = c.y - k * FS, fade = 1 - k / TRAIL;
           if (y < -FS || y > h + FS) continue;
           // cabeza blanca cristal; la cola se vuelve azul hielo y se desvanece
-          ctx.fillStyle = k === 0 ? `rgba(235,248,255,${0.42 * c.a})` : `rgba(170,215,255,${0.2 * fade * fade * c.a})`;
-          ctx.fillText(c.s[k], i * FS * 1.15 + 2, y);
+          ctx.fillStyle = k === 0 ? `rgba(240,250,255,${0.85 * c.a})` : `rgba(175,220,255,${0.5 * fade * c.a})`;
+          ctx.fillText(c.s[k], i * FS * GAP + 2, y);
         }
       });
     }

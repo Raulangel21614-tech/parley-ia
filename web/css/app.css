@@ -1305,3 +1305,10 @@ html:has(#lock), body:has(#lock) { background: #000; }
 .lock .pad button { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.12); box-shadow: none; }
 .lock .pad button:active { background: rgba(111,177,255,.25); }
 @media (prefers-reduced-motion: reduce) { .lock .door-fx::after, .lock .door::after { animation: none; } }
+
+/* v56 · iPhone (iOS 26): bajo la barra de pestañas iOS deja un hueco que pinta el color de fondo de la página.
+   Ese color se iguala al de la barra, así la barra llega visualmente hasta el borde de abajo. */
+:root[data-theme] { background: #f7f8fb; }
+:root[data-theme]:has(.arena) { background: #061650; }
+:root[data-theme]:has(#lock) { background: #000; }
+body:has(.arena) .tabbar { background: rgba(6,22,80,.55); }
