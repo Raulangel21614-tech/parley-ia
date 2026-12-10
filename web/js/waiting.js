@@ -731,8 +731,9 @@ const AI_BG = (() => {
     <g clip-path="url(#aifloor-clip)" stroke="url(#aigrid)" stroke-width=".6" fill="none">${vlines}${hlines}</g>
     <ellipse cx="${VPX}" cy="${HZ}" rx="260" ry="20" fill="url(#aicore)"/>
     <rect class="fhz" x="-60" y="${HZ - 0.6}" width="460" height="1.2" fill="url(#aihz)"/>
-    <radialGradient id="aivig" gradientUnits="userSpaceOnUse" cx="170" cy="330" r="300" gradientTransform="translate(170 330) scale(.72 1) translate(-170 -330)">
-      <stop offset=".45" stop-color="#000" stop-opacity="0"/><stop offset=".68" stop-color="#000" stop-opacity=".3"/><stop offset=".86" stop-color="#000" stop-opacity=".58"/><stop offset="1" stop-color="#000" stop-opacity=".78"/></radialGradient>
+    <linearGradient id="aivig" gradientUnits="userSpaceOnUse" x1="0" y1="36" x2="0" y2="608">
+      <stop offset="0" stop-color="#000" stop-opacity=".38"/><stop offset=".2" stop-color="#000" stop-opacity="0"/>
+      <stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset=".8" stop-color="#000" stop-opacity=".55"/><stop offset="1" stop-color="#000" stop-opacity=".95"/></linearGradient>
     <rect x="-400" y="-200" width="1140" height="1000" fill="url(#aivig)"/>
   </g>`;
 })();
