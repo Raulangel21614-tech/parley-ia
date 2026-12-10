@@ -156,6 +156,14 @@ def doctor() -> None:
     """Comprueba el despliegue real (Supabase, seguridad, claves). Sale con código 1 si algo falla."""
     from .doctor import run
     r = run()
+    from . import telegram
+    if telegram.configured():
+        ok = telegram.send("Parlay IA · prueba: los avisos por Telegram funcionan.")
+        r.lines.append(("OK " if ok else "FALLO ") + "Telegram: " + ("mensaje de prueba enviado" if ok else
+                       "no se pudo enviar (revisa el token, el chat ID y que escribiste /start al bot)"))
+        r.failed += 0 if ok else 1
+    else:
+        r.lines.append("-- Telegram: sin configurar (opcional)")
     print("Diagnóstico del despliegue\n" + "\n".join(r.lines))
     print(f"\n{'TODO CORRECTO' if not r.failed else f'{r.failed} problema(s) que corregir'}")
     report("doctor", "Diagnóstico del despliegue", r.failed == 0,
