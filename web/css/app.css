@@ -801,7 +801,7 @@ html, body { overflow: hidden; height: 100%; }
 .back-gift { margin-bottom: 12px; font-weight: 700; letter-spacing: .02em; }
 
 /* ============ NOVA · búsqueda y análisis deportivo ============ */
-.nova-btn { padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.nova-btn { touch-action: none; padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; display: flex; flex-direction: column; align-items: center; gap: 3px; }
 .arena .nova-btn { position: absolute; left: 10px; bottom: calc(150px + var(--safe-bottom, 0px)); z-index: 6; pointer-events: auto; }
 .nova-btn.nova-float { display: none; position: fixed; right: 12px; bottom: calc(86px + var(--safe-bottom)); z-index: 40; }
 body[data-route="parlay"] .nova-btn.nova-float, body[data-route="demo"] .nova-btn.nova-float { display: flex; }
@@ -1192,3 +1192,50 @@ body:has(.arena) .top-date b { font-size: 10.5px; font-weight: 700; letter-spaci
 body:has(.arena) .top-date span { font-size: 9px; color: rgba(255,255,255,.7); }
 body:has(.arena) .view > .page-head.page-head.page-head { z-index: 41; pointer-events: none; }   /* la fecha fija queda por encima de la barra */
 :root[data-theme] body:has(.arena) { background: #0a2a86; }                     /* azul detrás de la barra translúcida */
+
+/* ============ v50 · Puertas de entrada de filamentos de luz (material de la rueda) con deportistas, y código en un rectángulo flotante ============ */
+.lock { background: #020a4a; }
+.lock .door { background:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='160'><g fill='none' stroke-linecap='round'><path d='M-10 30C30 0 70 60 150 20' stroke='%2390c0ff' stroke-opacity='.35' stroke-width='.7'/><path d='M-10 70C40 40 90 110 150 64' stroke='%23b8d6ff' stroke-opacity='.28' stroke-width='.5'/><path d='M-10 112C20 92 80 150 150 104' stroke='%2370a8ff' stroke-opacity='.4' stroke-width='.8'/><path d='M-10 150C50 120 100 170 150 140' stroke='%23d6e8ff' stroke-opacity='.22' stroke-width='.5'/></g><g fill='%23e6f1ff'><circle cx='38' cy='22' r='.9'/><circle cx='104' cy='88' r='.7'/><circle cx='70' cy='134' r='1'/></g></svg>"),
+    radial-gradient(120% 70% at 50% 50%, #1238c8 0%, #0a22a0 45%, #04115e 100%);
+  box-shadow: inset 0 0 60px rgba(1,6,40,.75); animation: door-fil 9s linear infinite; }
+@keyframes door-fil { to { background-position: 0 160px, 0 0; } }
+.lock .door::before, .lock .door::after, .lock .door-panel, .lock .hinge, .lock .knob { display: none; }
+.lock .door-fil { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen;
+  background: repeating-linear-gradient(115deg, transparent 0 22px, rgba(120,180,255,.10) 23px, transparent 25px),
+              repeating-linear-gradient(65deg, transparent 0 30px, rgba(160,205,255,.07) 31px, transparent 33px); }
+.lock .door-edge { position: absolute; top: 0; bottom: 0; width: 2px; background: linear-gradient(180deg, transparent, #9cc8ff 20%, #fff 50%, #9cc8ff 80%, transparent);
+  box-shadow: 0 0 12px 3px rgba(110,170,255,.8); }
+.lock .door-l .door-edge { right: 0; } .lock .door-r .door-edge { left: 0; }
+/* Rostros: cuadrantes de una misma imagen; bordes desvanecidos y un barrido de luz como el de la rueda */
+.lock .ath { position: absolute; left: -6%; right: -6%; height: 46%; pointer-events: none;
+  background: url("../img/deportistas.webp") no-repeat; background-size: 200% auto;
+  -webkit-mask-image: radial-gradient(closest-side, #000 62%, transparent 100%); mask-image: radial-gradient(closest-side, #000 62%, transparent 100%);
+  filter: saturate(1.15) drop-shadow(0 0 10px rgba(255,190,90,.25)); animation: ath-float 6s ease-in-out infinite, ath-glow 4s ease-in-out infinite; }
+.lock .ath:nth-of-type(2) { top: 1%; } .lock .ath:nth-of-type(3) { bottom: 1%; animation-delay: -3s, -2s; }
+.lock .ath.q0 { background-position: 0 0; } .lock .ath.q1 { background-position: 100% 0; }
+.lock .ath.q2 { background-position: 0 100%; } .lock .ath.q3 { background-position: 100% 100%; }
+@keyframes ath-float { 50% { transform: translateY(-8px); } }
+@keyframes ath-glow { 50% { filter: saturate(1.3) brightness(1.15) drop-shadow(0 0 16px rgba(255,190,90,.45)); } }
+/* Código: rectángulo de cristal azul en el centro, flotando */
+.lock .lock-ui { border-radius: 24px; padding: 16px 20px 20px; gap: 8px;
+  background: rgba(10,34,140,.38); border: 1px solid rgba(170,205,255,.45);
+  box-shadow: 0 1px 0 rgba(255,255,255,.35) inset, 0 0 0 1px rgba(80,140,255,.25), 0 30px 60px -18px rgba(0,4,30,.8), 0 0 40px rgba(70,130,255,.35);
+  -webkit-backdrop-filter: blur(16px) saturate(160%); backdrop-filter: blur(16px) saturate(160%); animation: ui-float 5s ease-in-out infinite; }
+@keyframes ui-float { 50% { transform: translateY(-9px); box-shadow: 0 1px 0 rgba(255,255,255,.35) inset, 0 0 0 1px rgba(80,140,255,.25), 0 42px 70px -20px rgba(0,4,30,.7), 0 0 50px rgba(70,130,255,.45); } }
+.lock.open .lock-ui { animation: none; }
+.lock .lock-title { color: #fff; } .lock .lock-sub { color: rgba(225,236,255,.8); }
+.lock .pin-box { color: #fff; background: rgba(255,255,255,.12); border-color: rgba(190,215,255,.4); }
+.lock .pin-box.filled { border-color: #ffd27a; box-shadow: 0 0 14px rgba(255,200,100,.5); }
+.lock .pad button { background: rgba(255,255,255,.14); color: #fff; border-color: rgba(200,222,255,.35); box-shadow: 0 1px 0 rgba(255,255,255,.3) inset, 0 6px 16px -8px rgba(0,4,30,.6); }
+.lock .pad button:active { background: rgba(255,255,255,.3); }
+.lock .pad .pad-del { background: none; box-shadow: none; border-color: transparent; color: rgba(225,236,255,.85); }
+@media (prefers-reduced-motion: reduce) { .lock .door, .lock .ath, .lock .lock-ui { animation: none; } }
+/* rectángulo compacto: deja ver los rostros arriba y abajo */
+.lock .lock-ui { padding: 12px 16px 14px; gap: 4px; }
+.lock .lock-logo { display: none; }
+.lock .lock-title { font-size: 19px; } .lock .lock-sub { font-size: 13px; }
+.lock .pin { gap: 9px; margin: 4px 0 8px; } .lock .pin-box { width: 42px; height: 50px; font-size: 24px; border-radius: 10px; }
+.lock .pad { grid-template-columns: repeat(3, 54px); gap: 8px 16px; } .lock .pad button { width: 54px; height: 54px; font-size: 22px; }
+.lock .ath { height: 40%; } .lock .ath:nth-of-type(2) { top: -1%; } .lock .ath:nth-of-type(3) { bottom: -1%; }
+.lock .ath { height: auto; aspect-ratio: 1199 / 1312; }   /* misma proporción que cada cuarto de la imagen: no asoman las otras caras */

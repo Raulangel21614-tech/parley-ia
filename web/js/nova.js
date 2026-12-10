@@ -63,8 +63,37 @@ export function mountNova(host, floating = false) {
   b.className = floating ? "nova-btn nova-float" : "nova-btn";
   b.setAttribute("aria-label", "Abrir NOVA: búsqueda y análisis deportivo");
   b.innerHTML = `<span class="nova-orb"><i class="nova-ring"></i>${FACE}</span><span class="nova-tag">NOVA</span>`;
-  b.addEventListener("click", (e) => { e.stopPropagation(); openNova(); });
+  b.addEventListener("click", (e) => { e.stopPropagation(); if (b.dataset.dragged) { delete b.dataset.dragged; return; } openNova(); });
   host.appendChild(b);
+  draggable(b);
+}
+
+/** NOVA se puede arrastrar a cualquier lado; la posición se recuerda (fracción del ancho/alto, vale para cualquier pantalla). */
+const POS_KEY = "novaPos";
+function draggable(b) {
+  const place = (fx, fy) => {
+    fx = Math.min(0.9, Math.max(0.1, fx)); fy = Math.min(0.9, Math.max(0.08, fy));
+    Object.assign(b.style, { left: fx * 100 + "%", top: fy * 100 + "%", right: "auto", bottom: "auto", transform: "translate(-50%, -50%)" });
+    return [fx, fy];
+  };
+  try { const p = JSON.parse(localStorage.getItem(POS_KEY)); if (Array.isArray(p)) place(p[0], p[1]); } catch { /* posición guardada rota: se usa la de siempre */ }
+  b.addEventListener("pointerdown", (e) => {
+    e.stopPropagation();
+    const box = b.classList.contains("nova-float") ? null : b.offsetParent?.getBoundingClientRect();
+    const r = box || { left: 0, top: 0, width: innerWidth, height: innerHeight };
+    const sx = e.clientX, sy = e.clientY;
+    let pos = null;
+    b.setPointerCapture?.(e.pointerId);
+    const move = (ev) => {
+      if (!pos && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 8) return;   // un toque normal sigue abriendo NOVA
+      pos = place((ev.clientX - r.left) / r.width, (ev.clientY - r.top) / r.height);
+    };
+    const up = () => {
+      b.removeEventListener("pointermove", move); b.removeEventListener("pointerup", up); b.removeEventListener("pointercancel", up);
+      if (pos) { b.dataset.dragged = "1"; localStorage.setItem(POS_KEY, JSON.stringify(pos)); }
+    };
+    b.addEventListener("pointermove", move); b.addEventListener("pointerup", up); b.addEventListener("pointercancel", up);
+  });
 }
 
 // ---------------------------------------------------------------- panel

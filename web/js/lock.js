@@ -83,8 +83,8 @@ function doorSound() {
   playBuffer(creakBuf, 0.9);
 }
 
-const leaf = `<i class="door-panel p1"></i><i class="door-panel p2"></i><i class="door-panel p3"></i>
-  <i class="hinge h1"></i><i class="hinge h2"></i><span class="knob"></span>`;
+// Puertas de filamentos de luz (como la rueda) con un deportista arriba y otro abajo en cada hoja
+const leaf = (a, b) => `<i class="door-fil"></i><i class="ath q${a}"></i><i class="ath q${b}"></i><i class="door-edge"></i>`;
 
 /** Al salir de la app: cerrar las puertas ya (así al volver, y en el selector de apps, no se ve nada). */
 export function relock() {
@@ -104,8 +104,8 @@ export function ensureUnlocked() {
   el.setAttribute("aria-modal", "true");
   el.setAttribute("aria-label", L("Introduce la contraseña", "Enter the passcode"));
   el.innerHTML = `
-    <div class="door door-l">${leaf}</div>
-    <div class="door door-r">${leaf}</div>
+    <div class="door door-l">${leaf(0, 2)}</div>
+    <div class="door door-r">${leaf(1, 3)}</div>
     <div class="lock-ui">
       <img class="lock-logo" src="icons/icon.svg" alt="" width="58" height="58">
       <div class="lock-title">Parlay IA</div>
