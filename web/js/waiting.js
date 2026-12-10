@@ -732,7 +732,7 @@ const AI_BG = (() => {
     <ellipse cx="${VPX}" cy="${HZ}" rx="260" ry="20" fill="url(#aicore)"/>
     <rect class="fhz" x="-60" y="${HZ - 0.6}" width="460" height="1.2" fill="url(#aihz)"/>
     <radialGradient id="aivig" gradientUnits="userSpaceOnUse" cx="170" cy="330" r="300" gradientTransform="translate(170 330) scale(.72 1) translate(-170 -330)">
-      <stop offset=".5" stop-color="#021257" stop-opacity="0"/><stop offset=".78" stop-color="#021257" stop-opacity=".55"/><stop offset="1" stop-color="#010a3a" stop-opacity=".92"/></radialGradient>
+      <stop offset=".38" stop-color="#000" stop-opacity="0"/><stop offset=".62" stop-color="#000" stop-opacity=".45"/><stop offset=".82" stop-color="#000" stop-opacity=".85"/><stop offset="1" stop-color="#000" stop-opacity="1"/></radialGradient>
     <rect x="-400" y="-200" width="1140" height="1000" fill="url(#aivig)"/>
   </g>`;
 })();

@@ -1309,10 +1309,11 @@ html:has(#lock), body:has(#lock) { background: #000; }
 /* v56 · iPhone (iOS 26): bajo la barra de pestañas iOS deja un hueco que pinta el color de fondo de la página.
    Ese color se iguala al de la barra, así la barra llega visualmente hasta el borde de abajo. */
 :root[data-theme] { background: #f7f8fb; }
-:root[data-theme]:has(.arena) { background: #061650; }
+:root[data-theme]:has(.arena) { background: #030c2c; }   /* barra azul translúcida sobre el borde negro */
 :root[data-theme]:has(#lock) { background: #000; }
 body:has(.arena) .tabbar { background: rgba(6,22,80,.55); }
 
 /* v57 · con el hueco de iOS 26 la barra de pestañas va pegada al borde útil, sin margen extra abajo */
 :root.ios-gap { --safe-bottom: 0px; }
 :root.ios-gap .tabbar { padding-bottom: 4px; }
+:root[data-theme] body:has(.arena) { background: #000; }   /* v58: bordes negros también detrás de la barra superior */
