@@ -1261,10 +1261,47 @@ html:has(#lock), body:has(#lock) { background: #0a22a0; }
 
 /* v53 · iPhone: con la barra de la hora "black-translucent" la app llena toda la pantalla (con "default" iOS dejaba una franja abajo).
    La hora va en blanco, así que en las pantallas claras se pinta una franja azul detrás de ella. */
-.topbar { box-shadow: inset 0 var(--safe-top) 0 #0a2a86; }
+/* barra superior azul en todas las pantallas: la hora (en blanco) se lee y no queda una franja aparte */
+:root[data-theme] body:not(:has(.arena)) .topbar.topbar { background: #0a2a86; border-bottom-color: rgba(255,255,255,.12); box-shadow: none; color: #fff; }
+:root[data-theme] body:not(:has(.arena)) .topbar.topbar .brand-name { color: #fff; } :root[data-theme] body:not(:has(.arena)) .topbar.topbar .brand-sub { color: rgba(255,255,255,.72); }
+:root[data-theme] body:not(:has(.arena)) .topbar.topbar .icon-btn { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.22); color: #fff; }
 /* Entrada: caras arriba y abajo, código compacto en medio, sin taparse */
 .lock .ath { left: -6%; right: -6%; }
 .lock .ath:nth-of-type(2) { top: var(--safe-top); } .lock .ath:nth-of-type(3) { bottom: 0; }
 .lock .lock-ui { padding: 8px 12px 10px; }
 .lock .pin { margin: 2px 0 6px; } .lock .pin-box { width: 32px; height: 38px; font-size: 18px; }
 .lock .pad { grid-template-columns: repeat(3, 42px); gap: 6px 12px; } .lock .pad button { width: 42px; height: 42px; font-size: 18px; }
+
+/* ============ v54 · Entrada: pantalla negra, futurista y minimalista ============ */
+html:has(#lock), body:has(#lock) { background: #000; }
+.lock { background: #000; }
+.lock .door { background: #000; animation: none; box-shadow: none; --cx: 100%; }
+.lock .door-r { --cx: 0%; }
+.lock .ath, .lock .door-fil, .lock .door-edge { display: none; }
+.lock .door-fx { position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(circle at var(--cx) 50%, rgba(40,90,200,.16), transparent 55%),
+              radial-gradient(rgba(150,190,255,.22) 1px, transparent 1.5px) 0 0 / 22px 22px;
+  -webkit-mask-image: radial-gradient(120% 75% at var(--cx) 50%, #000 30%, transparent 80%); mask-image: radial-gradient(120% 75% at var(--cx) 50%, #000 30%, transparent 80%); }
+/* anillo fino y arco que gira, centrados en la junta de las puertas */
+.lock .door-fx::before, .lock .door-fx::after { content: ""; position: absolute; top: 50%; left: var(--cx); width: 340px; height: 340px; margin: -170px 0 0 -170px; border-radius: 50%; }
+.lock .door-fx::before { border: 1px solid rgba(120,170,255,.16); box-shadow: 0 0 40px rgba(60,120,255,.08) inset; }
+.lock .door-fx::after { border: 1.5px solid transparent; border-top-color: #6fb1ff; border-right-color: rgba(111,177,255,.25);
+  filter: drop-shadow(0 0 6px rgba(111,177,255,.9)); animation: lk-spin 6s linear infinite; }
+@keyframes lk-spin { to { transform: rotate(360deg); } }
+/* línea de escaneo que baja despacio */
+.lock .door::after { display: block; content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: none; z-index: 1;
+  background-image: linear-gradient(90deg, transparent, rgba(140,190,255,.55) 50%, transparent); transform: none; opacity: 1;
+  box-shadow: 0 0 10px rgba(110,170,255,.6); animation: lk-scan 7s ease-in-out infinite; }
+.lock .door-l::after { background-image: linear-gradient(90deg, transparent, rgba(140,190,255,.55)); }
+.lock .door-r::after { background-image: linear-gradient(90deg, rgba(140,190,255,.55), transparent); }
+@keyframes lk-scan { 0% { top: 8%; opacity: 0; } 15%, 85% { opacity: 1; } 100% { top: 92%; opacity: 0; } }
+/* código: cristal oscuro */
+.lock .lock-ui { background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.12);
+  box-shadow: 0 1px 0 rgba(255,255,255,.08) inset, 0 30px 60px -20px rgba(0,0,0,.9), 0 0 40px rgba(60,120,255,.12); }
+@keyframes ui-float { 50% { transform: translateY(-7px); } }
+.lock .lock-sub { color: rgba(255,255,255,.55); }
+.lock .pin-box { background: rgba(255,255,255,.05); border-color: rgba(255,255,255,.16); }
+.lock .pin-box.filled { border-color: #6fb1ff; box-shadow: 0 0 12px rgba(111,177,255,.5); }
+.lock .pad button { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.12); box-shadow: none; }
+.lock .pad button:active { background: rgba(111,177,255,.25); }
+@media (prefers-reduced-motion: reduce) { .lock .door-fx::after, .lock .door::after { animation: none; } }
