@@ -13,6 +13,13 @@ import { ensureUnlocked, relock, askSettingsPin, settingsUnlocked, relockSetting
 import * as music from "./music.js";
 import { tap } from "./tap.js";
 import { L, applyStaticTexts } from "./i18n.js";
+import { isStandalone } from "./push.js";
+
+// iOS 26, app instalada: el iPhone deja un hueco bajo la pantalla útil (fallo de WebKit) que ya hace de margen inferior.
+// Si existe, quitamos el margen de seguridad de abajo para que la barra de pestañas baje lo máximo posible.
+const fixIosGap = () => document.documentElement.classList.toggle("ios-gap",
+  isStandalone() && innerHeight > innerWidth && screen.height - innerHeight > 20);
+fixIosGap(); addEventListener("resize", fixIosGap);
 
 const view = document.getElementById("view");
 // El contenido se desplaza dentro de #scroller: la página no se mueve, así la barra de abajo queda quieta
