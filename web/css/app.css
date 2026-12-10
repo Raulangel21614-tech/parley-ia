@@ -1239,3 +1239,7 @@ body:has(.arena) .view > .page-head.page-head.page-head { z-index: 41; pointer-e
 .lock .pad { grid-template-columns: repeat(3, 54px); gap: 8px 16px; } .lock .pad button { width: 54px; height: 54px; font-size: 22px; }
 .lock .ath { height: 40%; } .lock .ath:nth-of-type(2) { top: -1%; } .lock .ath:nth-of-type(3) { bottom: -1%; }
 .lock .ath { height: auto; aspect-ratio: 1199 / 1312; }   /* misma proporción que cada cuarto de la imagen: no asoman las otras caras */
+/* v51: sin línea azul en la junta y rostros más hacia dentro (lejos de las esquinas) */
+.lock .door-edge { display: none; }
+.lock .ath { left: 4%; right: 4%; }
+.lock .ath:nth-of-type(2) { top: 6%; } .lock .ath:nth-of-type(3) { bottom: 2%; }
