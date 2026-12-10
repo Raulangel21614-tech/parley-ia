@@ -1304,3 +1304,9 @@ body:has(.arena) .tabbar a { text-shadow: 0 1px 6px rgba(0,0,0,.8); }
 @media (max-height: 640px) { .lock .pad { grid-template-columns: repeat(3, 54px); } .lock .pad button { width: 54px; height: 54px; } .lock .lock-logo { display: none; } }
 /* pestañas flotantes: desvanecido del color de la página también en modo oscuro */
 :root[data-theme] body:not(:has(.arena)) .tabbar.tabbar { background: linear-gradient(to top, var(--bg) 45%, color-mix(in srgb, var(--bg) 70%, transparent) 75%, transparent); }
+
+/* v62 · iPhone, app instalada (iOS 18/26): con height:100% iOS encoge la pantalla útil la altura de la barra de la hora
+   y deja una franja abajo que nada puede pintar. Con 100vh (y un mínimo que suma la barra de la hora) la app llena el teléfono. */
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  html, body { height: 100vh; min-height: min(100lvh, calc(100% + env(safe-area-inset-top, 0px))); }
+}
