@@ -17,12 +17,12 @@
 
 import { sportOf, SPORT_ICON } from "./util.js";
 
-// Geometría (unidades del SVG de la escena: viewBox 0 56 340 552)
+// Geometría (unidades del SVG de la escena: viewBox 0 36 340 572)
 export const RING = { cx: 170, cy: 306, S: 108, R: 1, r: 0.46, tilt: 27 * Math.PI / 180, F: 7 };
 // Núcleo v2 (demostración): tubo algo más fino y vista más inclinada para que el círculo interior se vea
 // completo alrededor del regalo (más pequeño); electricidad en filamentos y aro interior iluminado.
 export const RING2 = { cx: 170, cy: 318, S: 98, R: 1, r: 0.4, tilt: 33 * Math.PI / 180, F: 7, v2: true };
-const VB = { x: 0, y: 56, w: 340, h: 552 };
+const VB = { x: 0, y: 36, w: 340, h: 572 };
 
 /** Proyecta un punto 3D del anillo a coordenadas del SVG (igual que el shader). d<0: delante del regalo. */
 export function project(x, y, z, G = RING) {

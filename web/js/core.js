@@ -213,7 +213,7 @@ const MAXV = 20000;
 // ---------------------------------------------------------------- corona dorada (detrás del título)
 // Mismo «material» que el anillo: cientos de filamentos de luz finos sobre una superficie 3D que gira despacio,
 // pero en tonos de oro. Superficie: aro de radio 1 alrededor del eje vertical con 5 puntas (altura h(θ)).
-const CROWN = { cx: 170, by: 132, S: 46, tilt: 0.42, F: 6, N: 560, K: 8 };
+const CROWN = { cx: 170, by: 112, S: 46, tilt: 0.42, F: 6, N: 560, K: 8 };
 const crownH = (t) => 0.42 + 0.62 * Math.pow((Math.cos(5 * t) + 1) / 2, 3.2);   // banda + 5 puntas
 const GOLD = [[1.0, 0.58, 0.08], [1.0, 0.68, 0.16], [1.0, 0.78, 0.3], [1.0, 0.88, 0.5]];
 const CROWN_SEED = Array.from({ length: 400 }, (_, i) => { const x = Math.sin(i * 12.9898) * 43758.5453; return x - Math.floor(x); });

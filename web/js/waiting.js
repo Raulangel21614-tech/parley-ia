@@ -726,11 +726,14 @@ const AI_BG = (() => {
       <ellipse cx="${CX}" cy="${CY}" rx="182" ry="91" stroke="#ffffff" stroke-width=".5" opacity=".22"/>
       <g class="ai-rot"><path d="${arc(172, -2.6, -1.4)}M${arc(172, 0.4, 1.3).slice(1)}" stroke="#ffffff" stroke-width="1.2" stroke-linecap="round" opacity=".55"/></g>
     </g>
-    <text x="170" y="191" text-anchor="middle" class="ai-label">${L("CENTRO DE CONTROL · IA DEPORTIVA", "CONTROL CENTER · SPORTS AI")}</text>
+    <text x="170" y="166" text-anchor="middle" class="ai-label">${L("CENTRO DE CONTROL · IA DEPORTIVA", "CONTROL CENTER · SPORTS AI")}</text>
     <rect x="-400" y="${HZ}" width="1140" height="320" fill="url(#aifloor)"/>
     <g clip-path="url(#aifloor-clip)" stroke="url(#aigrid)" stroke-width=".6" fill="none">${vlines}${hlines}</g>
     <ellipse cx="${VPX}" cy="${HZ}" rx="260" ry="20" fill="url(#aicore)"/>
     <rect class="fhz" x="-60" y="${HZ - 0.6}" width="460" height="1.2" fill="url(#aihz)"/>
+    <radialGradient id="aivig" gradientUnits="userSpaceOnUse" cx="170" cy="330" r="300" gradientTransform="translate(170 330) scale(.72 1) translate(-170 -330)">
+      <stop offset=".5" stop-color="#021257" stop-opacity="0"/><stop offset=".78" stop-color="#021257" stop-opacity=".55"/><stop offset="1" stop-color="#010a3a" stop-opacity=".92"/></radialGradient>
+    <rect x="-400" y="-200" width="1140" height="1000" fill="url(#aivig)"/>
   </g>`;
 })();
 
@@ -751,12 +754,12 @@ export function giftArena(state = "locked", sports = []) {
   const gift = v2 ? `<g class="gift-core" transform="translate(170 ${gy}) scale(.7) translate(-170 -296)">${giftSvg}</g>` : giftSvg;
   const halo = v2 ? `<ellipse class="gift-halo" cx="170" cy="${gy}" rx="64" ry="54" fill="url(#gift-halo)"/>` : GIFT_HALO;
   return `<div class="arena ${state}${v2 ? " core2" : ""}" role="img" aria-label="${label}" data-sports="${[...new Set(sports)].filter((x) => /^[a-z_]+$/.test(x)).join(",")}">
-    <svg viewBox="0 56 340 552" preserveAspectRatio="xMidYMid meet" class="arena-bg" aria-hidden="true">${DEFS}
+    <svg viewBox="0 36 340 572" preserveAspectRatio="xMidYMid meet" class="arena-bg" aria-hidden="true">${DEFS}
       ${v2 ? AI_BG : `${STADIUM}${GRASS}`}
     </svg>
     ${RING_BACK}
-    <svg viewBox="0 56 340 552" preserveAspectRatio="xMidYMid meet" class="arena-svg">
-      ${v2 ? minimalTitle(TITLE, 170, TITLE_Y + 22) : `<g class="ttl"><text class="ttl-full" x="170" y="${TITLE_Y}" text-anchor="middle">${TITLE}</text></g>`}
+    <svg viewBox="0 36 340 572" preserveAspectRatio="xMidYMid meet" class="arena-svg">
+      ${v2 ? minimalTitle(TITLE, 170, TITLE_Y) : `<g class="ttl"><text class="ttl-full" x="170" y="${TITLE_Y}" text-anchor="middle">${TITLE}</text></g>`}
       ${back.map(runnerSvg).join("")}
       ${halo}
       ${gift}
@@ -764,7 +767,7 @@ export function giftArena(state = "locked", sports = []) {
       ${RING_ORBS}
     </svg>
     ${RING_FRONT}
-    ${v2 ? `<svg viewBox="0 56 340 552" preserveAspectRatio="xMidYMid meet" class="arena-nodes" aria-hidden="true">
+    ${v2 ? `<svg viewBox="0 36 340 572" preserveAspectRatio="xMidYMid meet" class="arena-nodes" aria-hidden="true">
       <defs><linearGradient id="mcard-sheen" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
       <g class="core-nodes"></g></svg>
     ${arenaMode === "demo" ? `<div class="core-tag">DEMO · ${L("núcleo 3D con partidos de Kalshi", "3D core with Kalshi games")}</div>` : ""}` : ""}
