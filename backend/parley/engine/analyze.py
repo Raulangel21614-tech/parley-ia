@@ -18,7 +18,7 @@ from .valuation import TEAM_TYPES, Evaluation, evaluate, injury_flags, team_indi
 
 log = logging.getLogger(__name__)
 N_SIMS = 20000
-TEAM_MODEL_VERSION = "1.0"
+TEAM_MODEL_VERSION = "1.1"   # 1.1: Dixon-Coles en fútbol
 PLAYER_MODEL_VERSION = "1.0"
 LIVE_MODEL_VERSION = "1.0-live"
 
@@ -157,6 +157,7 @@ def analyze(bundle: dict, as_of: datetime, th: dict, calibrations: dict, mode: s
                     from .fight_model import VERSION as FIGHT_VERSION
                     e.model_version = FIGHT_VERSION
                     _explain_fight(e, m, ev, model, bundle, as_of, feats)
+                    e.explanation["confidence"] = {"level": e.confidence, "reasons": e.confidence_reasons}
                     out.append(e)
                     continue
                 remaining, current = 1.0, (0, 0)
@@ -212,6 +213,7 @@ def analyze(bundle: dict, as_of: datetime, th: dict, calibrations: dict, mode: s
         except Exception as ex:  # un contrato problemático no debe parar el análisis
             log.warning("Análisis de %s falló: %s", m.get("ticker"), ex)
             continue
+        e.explanation["confidence"] = {"level": e.confidence, "reasons": e.confidence_reasons}
         out.append(e)
     return out
 
@@ -247,6 +249,8 @@ def _explain_team(e, m, ev, model, bundle, as_of, injuries_shown, remaining, cur
            {"label": f"Rating ofensivo / defensivo {an}", "value": f"{rt[away]['off']:+.2f} / {rt[away]['def']:+.2f}"},
            {"label": "Ventaja de local estimada", "value": f"{model.home:+.2f}" + (" (campo neutral)" if ev.get("neutral_site") else "")},
            {"label": "Partidos usados en el ajuste", "value": str(model.n_games)}]
+    if getattr(model, "rho", 0):
+        ctx.append({"label": "Dependencia de marcadores bajos (Dixon-Coles ρ)", "value": f"{model.rho:+.3f}"})
     if remaining < 1:
         ctx.insert(0, {"label": "En vivo", "value": f"{current[0]}–{current[1]}, queda ~{remaining*100:.0f}% del partido"})
     fav, against = _common_factors(e)

@@ -65,7 +65,9 @@ def pair(a: Evaluation, b: Evaluation, rules: dict) -> tuple[ParlayChoice | None
 
 def select(evals: list[Evaluation], rules: dict, max_alternatives: int = 6,
            lights: tuple[str, ...] = ("green",)) -> tuple[ParlayChoice | None, list[dict]]:
-    greens = sorted([e for e in evals if e.light in lights and e.light != "red" and e.ask and (e.ev or 0) > 0],
+    # Solo confianza alta o media puede formar el parley; la baja se muestra como alternativa informativa
+    greens = sorted([e for e in evals if e.light in lights and e.light != "red" and e.ask and (e.ev or 0) > 0
+                     and e.confidence not in ("baja", "insuficiente")],
                     key=lambda e: -(e.ev or 0))[:60]
     best, rejected = None, []
     for a, b in combinations(greens, 2):

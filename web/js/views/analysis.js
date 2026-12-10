@@ -1,4 +1,4 @@
-import { getLatestCandidates, NotConfigured } from "../api.js";
+import { getLatestCandidates, getLatestParlay, NotConfigured } from "../api.js";
 import { esc, pct, cents, signed, fmtDateTime, lightBadge, sportIcon, sportOf, emptyState, marketTypeName, selectionTitle } from "../util.js";
 import { L } from "../i18n.js";
 
@@ -25,6 +25,7 @@ export function dedupePlays(rows) {
 export async function renderAnalysis(el, _a, alive) {
   const head = (meta = "") => `<div class="page-head"><div><div class="eyebrow">${L("Mercados investigados", "Markets researched")}</div><h1 class="page-title">${L("Análisis", "Analysis")}</h1></div><div class="page-meta">${meta}</div></div>`;
   let data;
+  const parlayP = getLatestParlay().catch(() => null);   // informe del día cuando no hay parley
   try { data = await getLatestCandidates(); }
   catch (e) {
     if (!alive()) return;
@@ -53,6 +54,7 @@ export async function renderAnalysis(el, _a, alive) {
       <div class="kpi"><div class="k">${L("Amarillos", "Yellow")}</div><div class="v" style="color:var(--yellow)">${counts.yellow}</div></div>
       <div class="kpi"><div class="k">${L("Rojos", "Red")}</div><div class="v" style="color:var(--red)">${counts.red}</div></div>
     </div>
+    ${noPickPanel((await parlayP)?.parlay)}
     <div class="seg" id="fs"><button data-v="all"${on(state.sport === "all")}>${L("Todos", "All")}</button>${sports.map((s) => `<button data-v="${esc(s)}"${on(state.sport === s)}>${esc(sportOf(s).name)}</button>`).join("")}</div>
     <div class="seg" id="fl">${[["all", L("Todo", "All")], ["green", L("Verde", "Green")], ["yellow", L("Amarillo", "Yellow")], ["red", L("Rojo", "Red")]].map(([v, t]) => `<button data-v="${v}"${on(state.light === v)}>${t}</button>`).join("")}</div>
     <label class="field"><input id="q" type="search" placeholder="${L("Buscar jugador, equipo o contrato", "Search player, team or contract")}" autocomplete="off" value="${esc(state.q)}"></label>
@@ -83,4 +85,24 @@ export async function renderAnalysis(el, _a, alive) {
   seg("fl", "light");
   el.querySelector("#q").addEventListener("input", (e) => { state.q = e.target.value; draw(); });
   draw();
+}
+
+const CONF = { alta: ["Alta", "High"], media: ["Media", "Medium"], baja: ["Baja", "Low"], insuficiente: ["Insuficiente", "Insufficient"] };
+
+/** Informe del motor cuando hoy no hay parley: qué analizó, lo más cercano y qué lo impidió (datos del servidor). */
+function noPickPanel(parlay) {
+  const rep = parlay?.status === "no_parlay" ? parlay.reasoning?.no_pick_report : null;
+  if (!rep) return "";
+  const conf = (c) => (CONF[c] ? L(...CONF[c]) : esc(c || "—"));
+  return `<div class="panel" style="margin-bottom:14px">
+    <div class="section-title" style="margin-top:0">${L("Informe del día · sin parley", "Today's report · no parlay")}</div>
+    <p style="margin:0 0 10px">${esc(parlay.message || "")}</p>
+    ${rep.blocking_factors?.length ? `<p class="faint" style="margin:0 0 8px">${L("Motivos más frecuentes", "Most common reasons")}: ${rep.blocking_factors.map((b) => `${esc(b.factor)} (${b.markets})`).join(" · ")}</p>` : ""}
+    ${rep.closest?.length ? `<div class="rows">${rep.closest.map((c) => `<div class="row"><div class="r-main">
+        <div class="r-title">${esc(c.label)} · ${c.side === "yes" ? L("SÍ", "YES") : "NO"}</div>
+        <div class="r-sub">${L("Confianza", "Confidence")}: ${conf(c.confidence)} · ${L("IA", "AI")} ${pct(c.prob, 0)} ${L("vs precio", "vs price")} ${cents(c.price)} · ${signed(c.ev, 1, 100, "¢")}</div>
+        ${c.blocked_by?.length ? `<div class="r-sub" style="color:var(--text-2)">${esc(c.blocked_by.join("; "))}</div>` : ""}
+      </div></div>`).join("")}</div>` : ""}
+    <p class="faint" style="margin:8px 0 0">${esc(rep.next_evaluation || "")}</p>
+  </div>`;
 }

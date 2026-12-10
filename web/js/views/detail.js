@@ -108,6 +108,7 @@ export async function renderDetail(el, id, alive) {
       ${x.confirmed?.length ? `<div class="faint" style="font-size:12px;font-weight:700;margin-top:10px">${L("DATOS CONFIRMADOS", "CONFIRMED DATA")}</div><ul class="list">${x.confirmed.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>` : ""}
       ${x.pending?.length ? `<div class="faint" style="font-size:12px;font-weight:700;margin-top:10px">${L("DATOS PENDIENTES", "PENDING DATA")}</div><ul class="list">${x.pending.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>` : ""}
       ${x.uncertainty ? `<p class="faint" style="font-size:12.5px">${L("Incertidumbre", "Uncertainty")}: ${esc(x.uncertainty)}</p>` : ""}
+      ${x.confidence?.level ? `<p class="faint" style="font-size:12.5px">${L("Confianza en la estimación", "Confidence in the estimate")}: <b>${esc({ alta: L("alta", "high"), media: L("media", "medium"), baja: L("baja", "low"), insuficiente: L("información insuficiente", "insufficient information") }[x.confidence.level] || x.confidence.level)}</b>${x.confidence.reasons?.length ? ` — ${esc(x.confidence.reasons.join("; "))}` : ""}</p>` : ""}
     </div>
 
     <div class="section-title">${L("Modelo", "Model")}</div>

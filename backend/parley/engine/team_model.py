@@ -3,7 +3,8 @@
 * 'normal'  (NBA, NFL): puntos de cada equipo ~ normal bivariante. Ratings por mínimos cuadrados ponderados con ridge.
 * 'fight' (UFC): Elo + logística por peleador, ver fight_model.py.
 * 'poisson' (fútbol, MLB): goles/carreras ~ Poisson (MLB: binomial negativa). Ratings por regresión de Poisson
-  ponderada con ridge (Newton-Raphson). Es la familia Maher/Dixon-Coles sin el ajuste rho.
+  ponderada con ridge (Newton-Raphson). En fútbol se añade el ajuste rho de Dixon-Coles (1997): los marcadores
+  bajos (0-0, 1-0, 0-1, 1-1) no son independientes; rho se estima por máxima verosimilitud ponderada.
 
 Solo usa partidos ANTERIORES a `as_of` (sin filtración de información futura).
 """
@@ -44,6 +45,7 @@ class TeamModel:
     sd: float = 0.0
     corr: float = 0.0
     dispersion: float | None = None   # k de la binomial negativa
+    rho: float = 0.0                  # Dixon-Coles (solo fútbol): dependencia de marcadores bajos
     eff_games: dict = field(default_factory=dict)
     n_games: int = 0
     league_avg: float = 0.0
@@ -93,6 +95,12 @@ class TeamModel:
                 as_[tie] += np.maximum(0, np.rint(d[:, 1]))
             return hs, as_
         lam_h, lam_a = mh * remaining, ma * remaining
+        if self.kind == "poisson" and self.rho and remaining >= 1.0 and current == (0, 0):
+            # Antes del partido: se muestrea de la matriz de marcadores de Dixon-Coles (goles no independientes)
+            mat = dc_matrix(lam_h, lam_a, self.rho)
+            idx = rng.choice(mat.size, size=n, p=mat.ravel())
+            hs, as_ = np.divmod(idx, mat.shape[1])
+            return hs.astype(float), as_.astype(float)
         if self.kind == "negbin" and self.dispersion:
             k = self.dispersion
             hs = rng.poisson(rng.gamma(k, lam_h / k, size=n)) + ch
@@ -181,9 +189,52 @@ def fit(league: str, games: list[dict], as_of: datetime, window_days: int = 420,
                 break
         m.mu, m.home, m.off, m.deff = beta[0], beta[1], beta[2:2 + T], beta[2 + T:]
         mu_ = np.exp(X @ beta)
+        if p["kind"] == "poisson":
+            lam_h, lam_a = mu_[0::2], mu_[1::2]
+            m.rho = fit_rho(y[0::2], y[1::2], lam_h, lam_a, w)
         if p["kind"] == "negbin":
             # Momentos: Var = mu + mu^2/k
             excess = np.average((y - mu_) ** 2 - mu_, weights=W)
             m2 = np.average(mu_ ** 2, weights=W)
             m.dispersion = float(np.clip(m2 / excess, 2.0, 200.0)) if excess > 0 else None
     return m
+
+
+# ---------------------------------------------------------------- Dixon-Coles
+MAX_GOALS = 10
+
+
+def dc_tau(x, y, lam, mu, rho):
+    """Factor de corrección de Dixon-Coles para los marcadores 0-0, 1-0, 0-1 y 1-1 (1 en el resto)."""
+    x, y = np.asarray(x), np.asarray(y)
+    t = np.ones(np.broadcast(x, y, lam, mu).shape)
+    t = np.where((x == 0) & (y == 0), 1 - lam * mu * rho, t)
+    t = np.where((x == 0) & (y == 1), 1 + lam * rho, t)
+    t = np.where((x == 1) & (y == 0), 1 + mu * rho, t)
+    t = np.where((x == 1) & (y == 1), 1 - rho, t)
+    return t
+
+
+def dc_matrix(lam: float, mu: float, rho: float) -> np.ndarray:
+    """Probabilidad de cada marcador (local i, visitante j), i, j <= MAX_GOALS, con el ajuste rho. Suma 1."""
+    from math import exp, factorial
+    k = np.arange(MAX_GOALS + 1)
+    ph = np.array([exp(-lam) * lam ** i / factorial(i) for i in k])
+    pa = np.array([exp(-mu) * mu ** j / factorial(j) for j in k])
+    mat = np.outer(ph, pa) * dc_tau(k[:, None], k[None, :], lam, mu, rho)
+    mat = np.clip(mat, 0, None)
+    return mat / mat.sum()
+
+
+def fit_rho(hs, as_, lam, mu, w) -> float:
+    """rho por máxima verosimilitud ponderada (búsqueda en rejilla fina; solo importan los marcadores bajos).
+    Se limita a valores que mantienen todas las probabilidades positivas."""
+    hs, as_, lam, mu, w = map(np.asarray, (hs, as_, lam, mu, w))
+    low = (hs <= 1) & (as_ <= 1)
+    if low.sum() < 20:
+        return 0.0
+    lim_hi = float(min(1.0, np.min(1 / np.maximum(lam * mu, 1e-9)))) - 1e-3
+    lim_lo = float(max(-1.0, -np.min(1 / np.maximum(np.maximum(lam, mu), 1e-9)))) + 1e-3
+    grid = np.linspace(max(-0.3, lim_lo), min(0.3, lim_hi), 121)
+    ll = [np.sum(w[low] * np.log(np.clip(dc_tau(hs[low], as_[low], lam[low], mu[low], r), 1e-12, None))) for r in grid]
+    return float(grid[int(np.argmax(ll))])

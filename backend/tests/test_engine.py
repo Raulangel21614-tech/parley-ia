@@ -269,3 +269,68 @@ def test_player_model_stable_role_has_no_role_flag():
     rows = _qb([32, 35, 30, 34, 31, 36, 33, 35])
     proj = player_model.project("nfl", "qb", "pass_yds", rows, {}, "O", NOW, rng(), 20000, line=200.5)
     assert not any(i.startswith("Cambio de rol") for i in proj.issues)
+
+
+def synth_dc_games(rho, n_days=260, seed=5):
+    """Liga de fútbol sintética generada con Dixon-Coles (marcadores bajos dependientes)."""
+    r = np.random.default_rng(seed)
+    teams = [f"T{i}" for i in range(10)]
+    strength = np.linspace(0.3, -0.3, 10)
+    games = []
+    for d in range(n_days):
+        order = r.permutation(10)
+        for k in range(0, 10, 2):
+            h, a = order[k], order[k + 1]
+            lam = np.exp(np.log(1.35) + 0.12 + strength[h] - strength[a])
+            mu = np.exp(np.log(1.35) + strength[a] - strength[h])
+            mat = team_model.dc_matrix(lam, mu, rho)
+            i = r.choice(mat.size, p=mat.ravel())
+            hs, as_ = divmod(i, mat.shape[1])
+            games.append({"id": f"s{d}_{k}", "start_time": (NOW - timedelta(days=n_days - d)).isoformat(), "status": "final",
+                          "home_team_id": teams[h], "away_team_id": teams[a], "home_score": int(hs), "away_score": int(as_)})
+    return games
+
+
+def test_dixon_coles_matrix_is_a_distribution():
+    m = team_model.dc_matrix(1.4, 1.1, -0.12)
+    assert abs(m.sum() - 1) < 1e-9 and (m >= 0).all()
+    ind = team_model.dc_matrix(1.4, 1.1, 0.0)
+    assert m[0, 0] > ind[0, 0] and m[1, 1] > ind[1, 1]   # rho negativo: más 0-0 y 1-1
+
+
+def test_dixon_coles_recovers_rho_and_raises_draws():
+    games = synth_dc_games(-0.15)
+    m = team_model.fit("epl", games, NOW)
+    assert -0.27 < m.rho < -0.05                     # recupera el signo y el orden de magnitud
+    hs, as_ = m.simulate("T4", "T5", 40000, rng())
+    lam, mu = m.expected("T4", "T5")
+    p_draw_ind = float(np.trace(team_model.dc_matrix(lam, mu, 0.0)))
+    assert np.mean(hs == as_) > p_draw_ind           # la dependencia aumenta el empate frente a Poisson independiente
+    # sin dependencia en los datos, rho se queda cerca de 0
+    m0 = team_model.fit("epl", synth_dc_games(0.0, seed=9), NOW)
+    assert abs(m0.rho) < 0.1
+
+
+def test_confidence_levels_are_rule_based():
+    from parley.engine.valuation import confidence_level
+    assert confidence_level(True, 0.5, [], [], 0.02, 0.12)[0] == "alta"
+    assert confidence_level(False, 0.5, [], [], 0.05, 0.12)[0] == "media"          # sin validar pero coherente con el mercado
+    assert confidence_level(False, 0.5, [], [], 0.30, 0.12)[0] == "baja"           # gran discrepancia sin validación
+    assert confidence_level(True, 0.5, [], ["X en duda (questionable)"], 0.0, 0.12)[0] == "media"
+    assert confidence_level(True, 0.5, ["Minutos inestables (variación 40% en los últimos 10)"], [], 0.0, 0.12)[0] == "baja"
+    assert confidence_level(True, None, [], [], None, 0.12)[0] == "insuficiente"
+    assert confidence_level(True, 0.5, ["BAJA: X figura como out"], [], 0.0, 0.12)[0] == "insuficiente"
+
+
+def test_low_confidence_never_enters_the_parlay():
+    def ev(t, ask, p, conf):
+        m = {"ticker": t, "event_ticker": "E" + t, "matched_event_id": "ev" + t, "title": t, "event_title": t}
+        e = Evaluation(market=m, side="yes", p_model_raw=p, p_final=p, p_low=p - .05, p_high=p + .05, ask=ask, bid=ask - .01,
+                       depth=500, fee=0.01, ev=p - ask - 0.01, light="yellow")
+        e.confidence = conf
+        return e
+    rules = {"min_decimal": 1.7, "max_decimal": 2.6, "target_decimal": 2.0}
+    best, _ = parlay.select([ev("A", .7, .78, "baja"), ev("B", .7, .78, "media")], rules, lights=("green", "yellow"))
+    assert best is None
+    best, _ = parlay.select([ev("A", .7, .78, "media"), ev("B", .7, .78, "media")], rules, lights=("green", "yellow"))
+    assert best is not None

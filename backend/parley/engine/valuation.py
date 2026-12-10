@@ -40,6 +40,8 @@ class Evaluation:
     sim_key: str | None = None                            # misma clave = misma simulación (mismo partido)
     explanation: dict = field(default_factory=dict)
     summary: str = ""
+    confidence: str | None = None                          # alta · media · baja · insuficiente (fiabilidad, no probabilidad)
+    confidence_reasons: list[str] = field(default_factory=list)
 
     @property
     def reject_reason(self) -> str | None:
@@ -159,9 +161,38 @@ def evaluate(m: dict, p_yes_raw: float, n_sims: int, th: dict, validated: bool, 
     ind = None
     if indicator_yes is not None:
         ind = indicator_yes if side == "yes" else ~indicator_yes
+    conf, why = confidence_level(validated, ask, issues, pending, None if mid is None else abs(p_yes - mid), gap_max)
     return Evaluation(market=m, side=side, p_model_raw=raw, p_final=p, p_low=lo, p_high=hi, ask=ask, bid=bid,
                       depth=depth, fee=fee, ev=ev, light=light, reasons=reasons, passed=passed, validated=validated,
-                      indicator=ind)
+                      indicator=ind, confidence=conf, confidence_reasons=why)
+
+
+CONFIDENCE_ORDER = {"alta": 3, "media": 2, "baja": 1, "insuficiente": 0}
+
+
+def confidence_level(validated: bool, ask, issues: list[str], pending: list[str], gap: float | None,
+                     gap_max: float | None) -> tuple[str, list[str]]:
+    """Cuánto nos fiamos de la estimación (no lo probable que es el evento). Sin porcentajes inventados: se decide
+    con hechos comprobables — validación fuera de muestra contra el mercado, datos esenciales disponibles,
+    dudas pendientes (lesiones, minutos) y discrepancia con el precio cuando el modelo no está validado."""
+    hard = [i for i in issues if i.startswith("BAJA:")]
+    if ask is None or hard:
+        return "insuficiente", hard or ["sin precio de compra en Kalshi"]
+    soft = [i for i in issues if not i.startswith("BAJA:")]
+    why = []
+    if validated:
+        why.append("modelo validado fuera de muestra contra precios reales de Kalshi")
+    else:
+        why.append("modelo aún sin validar contra el mercado para este tipo de contrato")
+    why += soft + pending
+    big_gap = (not validated and gap is not None and gap_max is not None and gap > gap_max)
+    if big_gap:
+        why.append(f"discrepancia de {gap*100:.0f} puntos con el mercado sin validación que la respalde")
+    if validated and not soft and not pending:
+        return "alta", why
+    if not big_gap and len(soft) + len(pending) <= 1 and not any(x.startswith("Minutos inestables") for x in soft):
+        return "media", why
+    return "baja", why
 
 
 def injury_flags(injuries: list[dict], team_ids: set[str], player_id: str | None, player_name: str | None,

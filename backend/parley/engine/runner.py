@@ -201,9 +201,42 @@ def _verify_executable(e: Evaluation, th: dict, contracts: int = 100, min_ev: fl
     return True, q, "ok"
 
 
-def _daily_row(target: str, message: str, n: int) -> None:
+BLOCKERS = (("valor esperado", "valor esperado insuficiente tras comisiones"), ("difiere", "el modelo sin validar discrepa mucho del mercado"),
+            ("no validado contra", "modelo aún no validado contra el mercado"), ("liquidez", "poca liquidez en Kalshi"),
+            ("spread", "diferencia compra-venta amplia"), ("duda", "jugadores en duda"), ("BAJA", "jugador de baja"),
+            ("Minutos inestables", "minutos del jugador inestables"), ("Rol reducido", "rol reducido del jugador"),
+            ("Cambio de rol", "cambio de rol reciente"), ("sin oferta", "sin precio de compra"))
+
+
+def no_pick_report(pool: list[Evaluation], bundle: dict) -> dict:
+    """Informe cuando no hay parley: qué se analizó, qué estuvo más cerca y qué lo impidió (solo datos del ciclo)."""
+    from collections import Counter
+    sports = Counter(e.market["league"] for e in pool)
+    conf = Counter(e.confidence or "sin calcular" for e in pool)
+    blockers = Counter()
+    for e in pool:
+        hit = {label for key, label in BLOCKERS for r in e.reasons if key in r}
+        blockers.update(hit)
+    near = sorted([e for e in pool if e.ev is not None and e.confidence != "insuficiente"], key=lambda e: -(e.ev or 0))[:5]
+    return {
+        "events_analyzed": len({e.market.get("matched_event_id") for e in pool}),
+        "markets_evaluated": len(pool),
+        "by_league": dict(sports), "by_confidence": dict(conf),
+        "closest": [{"label": f"{e.market.get('subject_name') or e.market.get('event_title')} · {e.market['title']}",
+                     "side": e.side, "prob": round(e.p_final, 3), "price": e.ask, "ev": round(e.ev, 4),
+                     "light": e.light, "confidence": e.confidence, "blocked_by": e.reasons[:3]} for e in near],
+        "blocking_factors": [{"factor": k, "markets": v} for k, v in blockers.most_common(6)],
+        "missing_info": ["Alineaciones/titulares confirmados (la fuente gratuita no los publica antes del partido)",
+                         "Validación fuera de muestra de los modelos que aún no la superan"],
+        "next_evaluation": "El análisis se repite automáticamente cada ~15 minutos con datos y precios nuevos.",
+    }
+
+
+def _daily_row(target: str, message: str, n: int, report_: dict | None = None) -> None:
     rows = db.select("parlays", {"target_date": f"eq.{target}", "status": "eq.no_parlay"}, limit=1)
     vals = {"analyzed_at": _now().isoformat(), "updated_at": _now().isoformat(), "message": message, "candidates_count": n}
+    if report_ is not None:
+        vals["reasoning"] = {"no_pick_report": report_}
     if rows:
         db.update("parlays", {"id": f"eq.{rows[0]['id']}"}, vals)
     else:
@@ -229,9 +262,18 @@ def run_parlay(evals: list[Evaluation], bundle: dict, now: datetime) -> str:
         tier = "minimum"
     if not best:
         yellows = sum(1 for e in pool if e.light == "yellow")
-        _daily_row(target, f"{len(pool)} contratos de hoy evaluados; {greens} VERDES y {yellows} AMARILLOS. "
-                           "Ni siquiera con el criterio mínimo hay dos compatibles con valor conjunto positivo: "
-                           "no se publica nada que el análisis no respalde.", len(pool))
+        if not pool:
+            if db.select("parlays", {"target_date": f"eq.{target}", "status": "eq.no_parlay", "candidates_count": "gt.0"}, limit=1):
+                return "sin partidos de hoy por empezar: se conserva el informe del día"
+            _daily_row(target, "No quedan partidos de hoy por empezar con contratos en Kalshi. El análisis del día siguiente "
+                               "empieza automáticamente.", 0)
+            return "sin partidos por empezar"
+        rep = no_pick_report(pool, bundle)
+        top = rep["blocking_factors"][0]["factor"] if rep["blocking_factors"] else "falta de valor"
+        _daily_row(target, f"{rep['events_analyzed']} partidos y {len(pool)} contratos de hoy analizados; {greens} VERDES y "
+                           f"{yellows} AMARILLOS. No hay dos selecciones de confianza alta o media compatibles con valor "
+                           f"conjunto positivo (motivo más frecuente: {top}). Abajo, las más cercanas y por qué no entraron. "
+                           "No se publica nada que el análisis no respalde.", len(pool), rep)
         return f"sin parlay: {greens} verdes y {yellows} amarillos de {len(pool)}"
     starts = [datetime.fromisoformat(bundle["events"][x.market["matched_event_id"]]["start_time"].replace("Z", "+00:00")) for x in (best.a, best.b)]
     first = min(starts)
@@ -276,6 +318,8 @@ def run_parlay(evals: list[Evaluation], bundle: dict, now: datetime) -> str:
         send_all("Parlay de hoy listo" if tier == "green" else "Parlay mínimo de hoy listo", f"{best.a.market['title']} + {best.b.market['title']} · cuota ilustrativa {decimal:.2f}")
     except Exception as ex:
         log.warning("Push no enviado: %s", ex)
+    from .. import telegram
+    telegram.send(telegram.parlay_text(best.a, best.b, decimal, tier, best.joint))
     return f"PARLAY PUBLICADO (cuota {decimal:.2f})"
 
 

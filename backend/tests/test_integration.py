@@ -268,3 +268,18 @@ def test_push_disables_gone_subscriptions(fake, monkeypatch):
     en = {s["endpoint"]: s["enabled"] for s in store.data["push_subscriptions"]}
     assert en == {"https://push.example/1": True, "https://push.example/2": False}
     assert send_all("t", "b")["subscriptions"] == 1
+
+
+def test_no_parlay_writes_report_with_closest_and_blockers(fake):
+    store, _ = fake
+    bundle, evals = _bundle_and_evals(light="red")
+    for e in evals:
+        e.reasons = ["el modelo (no validado) difiere 30 puntos del mercado (máximo 12): se trata como posible error del modelo"]
+        e.confidence = "baja"
+    runner.run_parlay(evals, bundle, NOW)
+    [row] = store.data["parlays"]
+    rep = row["reasoning"]["no_pick_report"]
+    assert rep["events_analyzed"] == 2 and rep["markets_evaluated"] == 2
+    assert rep["by_confidence"] == {"baja": 2} and len(rep["closest"]) == 2
+    assert rep["blocking_factors"][0]["factor"] == "el modelo sin validar discrepa mucho del mercado"
+    assert "2 partidos y 2 contratos" in row["message"]
