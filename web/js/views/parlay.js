@@ -54,6 +54,7 @@ function header(parlay) {
   return `<div class="page-head">
     <div><div class="eyebrow">${esc(date)}</div><h1 class="page-title">${L("Parlay de hoy", "Today's Parlay")}</h1></div>
     <div class="page-meta">${parlay ? `${L("Análisis", "Analysis")} ${esc(ago(parlay.analyzed_at))}` : ""}</div>
+    <div class="top-date"><b>${esc(new Date((parlay?.target_date ? parlay.target_date + "T12:00:00" : Date.now())).toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short" }))}</b>${parlay ? `<span>${L("Análisis", "Analysis")} ${esc(ago(parlay.analyzed_at))}</span>` : ""}</div>
   </div>`;
 }
 

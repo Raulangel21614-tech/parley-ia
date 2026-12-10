@@ -73,18 +73,18 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -.02em; margin: 0
 .topbar {
   position: sticky; top: 0; z-index: 40;
   display: flex; align-items: center; justify-content: space-between;
-  padding: calc(5px + var(--safe-top)) 14px 5px;
+  padding: calc(4px + var(--safe-top)) 12px 4px;
   background: color-mix(in srgb, var(--bg) 94%, transparent);
   border-bottom: 1px solid var(--line);
 }
 .test-banner:not([hidden]) + .topbar { padding-top: 10px; }
 .brand { display: flex; gap: 10px; align-items: center; }
-.brand-mark { width: 26px; height: 26px; border-radius: 8px; }
-.brand-name { font-family: var(--font-display); font-weight: 800; font-size: 15px; letter-spacing: -.02em; line-height: 1.15; }
-.brand-sub { font-size: 10.5px; color: var(--text-3); display: flex; align-items: center; gap: 6px; }
+.brand-mark { width: 24px; height: 24px; border-radius: 7px; }
+.brand-name { font-family: var(--font-display); font-weight: 800; font-size: 14px; letter-spacing: -.02em; line-height: 1.1; }
+.brand-sub { font-size: 9.5px; color: var(--text-3); display: flex; align-items: center; gap: 6px; }
 .brand-sub .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
 .icon-btn {
-  width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center;
+  width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center;
   background: var(--surface); border: 1px solid var(--line); color: var(--text-2); text-decoration: none;
 }
 .icon-btn.active { color: var(--accent); }
@@ -1181,3 +1181,14 @@ body:has(#view .arena) .nova-btn.nova-float, body.nova-open .nova-btn.nova-float
   box-shadow: 0 1px 0 #fff inset, 0 6px 16px -8px rgba(20,30,50,.35); }
 .pad button:active { background: #dfe4ec; }
 .pad .pad-del { background: none; box-shadow: none; border-color: transparent; color: #5d6575; }
+
+/* v48 · Pantalla principal: la escena empieza debajo de la barra (así nunca tapa la corona) y la fecha va en la barra */
+.top-date { display: none; }
+body:has(.arena) .arena { top: calc(38px + var(--safe-top)); }
+body:has(.arena) .page-head .eyebrow, body:has(.arena) .page-head .page-meta { display: none; }   /* el título sigue para lectores de pantalla */
+body:has(.arena) .top-date { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 1px;
+  position: fixed; z-index: 41; top: var(--safe-top); right: 88px; height: 38px; color: #fff; text-align: right; line-height: 1.1; pointer-events: none; }
+body:has(.arena) .top-date b { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+body:has(.arena) .top-date span { font-size: 9px; color: rgba(255,255,255,.7); }
+body:has(.arena) .view > .page-head.page-head.page-head { z-index: 41; pointer-events: none; }   /* la fecha fija queda por encima de la barra */
+:root[data-theme] body:has(.arena) { background: #0a2a86; }                     /* azul detrás de la barra translúcida */
