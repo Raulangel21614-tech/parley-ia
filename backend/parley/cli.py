@@ -52,7 +52,7 @@ def cycle() -> None:
         settled = settle.settle_predictions()
         info["message"] = f"{settled} liquidadas, {moved} con cambio de precio"
     run_engine()
-    if now.hour == 8 and now.minute < 15:
+    if now.minute < 15:  # limpieza cada hora: antes solo a las 8:00 y a veces no tocaba ese día
         collect.maintenance()
     log.info("Ciclo completado en %.0f s", time.monotonic() - t0)
 

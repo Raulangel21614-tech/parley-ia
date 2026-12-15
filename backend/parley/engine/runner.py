@@ -378,7 +378,10 @@ def run_cycle() -> str:
     cals = load_calibrations()
     evals = analyze(bundle, now, th, cals, mode="pregame")
     run_id = str(uuid.uuid4())
-    db.insert("candidates", _candidate_rows(run_id, evals, bundle["events"]))
+    # Lista de Análisis: una foto cada ~30 min (cada 5 min llenaba los 500 MB del plan gratuito)
+    last = db.select("candidates", {"select": "run_at", "order": "run_at.desc"}, limit=1)
+    if not last or now - datetime.fromisoformat(last[0]["run_at"].replace("Z", "+00:00")) > timedelta(minutes=28):
+        db.insert("candidates", _candidate_rows(run_id, evals, bundle["events"]))
     msg_p = run_parlay(evals, bundle, now)
     msg_l = run_live(bundle, th, cals, now)
     g = sum(e.light == "green" for e in evals)

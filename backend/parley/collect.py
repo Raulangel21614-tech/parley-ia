@@ -173,7 +173,12 @@ def norm_tie(m: dict) -> bool:
 
 
 def maintenance() -> None:
-    """Limpieza diaria para respetar el límite de 500 MB del plan gratuito."""
+    """Limpieza (cada hora) para respetar el límite de 500 MB del plan gratuito. Nunca toca pronósticos ni parlays."""
+    for table, col, keep in (("candidates", "run_at", timedelta(days=2)), ("kalshi_price_history", "ts", timedelta(days=7))):
+        try:
+            db.delete(table, {col: f"lt.{(_now() - keep).isoformat()}"})
+        except Exception as e:
+            log.warning("limpieza de %s: %s", table, e)
     try:
         db.rpc("prune_old_data")
     except Exception as e:

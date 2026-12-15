@@ -283,3 +283,15 @@ def test_no_parlay_writes_report_with_closest_and_blockers(fake):
     assert rep["by_confidence"] == {"baja": 2} and len(rep["closest"]) == 2
     assert rep["blocking_factors"][0]["factor"] == "el modelo sin validar discrepa mucho del mercado"
     assert "2 partidos y 2 contratos" in row["message"]
+
+
+def test_maintenance_prunes_old_candidates_only(fake):
+    from parley import collect
+    store, _ = fake
+    bundle, evals = _bundle_and_evals()
+    db.insert("candidates", runner._candidate_rows("11111111-1111-1111-1111-111111111111", evals, bundle["events"]))
+    old = (datetime.now(timezone.utc) - timedelta(days=5)).isoformat()
+    for c in store.data["candidates"][:1]:
+        c["run_at"] = old
+    collect.maintenance()
+    assert len(store.data["candidates"]) == 1 and store.data["candidates"][0]["run_at"] != old
