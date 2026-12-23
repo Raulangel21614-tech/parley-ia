@@ -1,20 +1,8 @@
-"""Carga de configuración (config.yaml) y secretos (variables de entorno)."""
+"""Secretos (variables de entorno)."""
 from __future__ import annotations
 
 import os
 import re
-from functools import lru_cache
-from pathlib import Path
-
-import yaml
-
-ROOT = Path(__file__).resolve().parent.parent
-
-
-@lru_cache(maxsize=1)
-def config() -> dict:
-    with open(ROOT / "config.yaml", encoding="utf-8") as f:
-        return yaml.safe_load(f)
 
 
 def env(name: str, required: bool = True, default: str | None = None) -> str | None:
