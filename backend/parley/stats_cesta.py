@@ -130,6 +130,9 @@ def _push(row: dict, title: str, lines: list[str]) -> bool:
         if code in (404, 410):
             db.delete("stats_baskets", {"endpoint": f"eq.{row['endpoint']}"})
         return False
+    except (ValueError, OSError) as e:  # claves dañadas o sin conexión: las demás cestas siguen vigiladas
+        log.warning("Aviso de la cesta no enviado: %s", type(e).__name__)
+        return False
 
 
 def check(cache: dict, now: datetime | None = None) -> dict:

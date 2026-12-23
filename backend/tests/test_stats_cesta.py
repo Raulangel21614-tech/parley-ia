@@ -112,3 +112,9 @@ def test_si_el_aviso_no_sale_se_reintenta(monkeypatch, ok):
     monkeypatch.setattr(sc, "_push", lambda *a: ok)
     r = sc.check({}, NOW)
     assert r == {"baskets": 2, "sent": int(ok), "failed": 2 - ok} and len(saved) == ok
+
+
+@pytest.mark.parametrize("p256dh, auth", [("x", "x"), ("A" * 87, "A" * 22)])
+def test_unas_claves_danadas_no_paran_la_vigilancia(monkeypatch, p256dh, auth):
+    monkeypatch.setenv("VAPID_PRIVATE_KEY", "A" * 42 + "E")
+    assert sc._push({"endpoint": "https://127.0.0.1:9/x", "p256dh": p256dh, "auth": auth}, "a", ["b"]) is False
