@@ -1,0 +1,47 @@
+name: Cesta de Stats IA
+
+# Vigila sin pausas las jugadas que el usuario eligió en Stats IA y avisa al teléfono aunque la app esté cerrada.
+# Cada ejecución dura ~5 h 20 min y lanza la siguiente; el cron es solo un respaldo.
+# Para pararlo: GitHub → Actions → «Cesta de Stats IA» → «Disable workflow».
+
+on:
+  schedule:
+    - cron: "37 * * * *"
+  workflow_dispatch: {}
+
+concurrency:
+  group: stats-cesta
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: write   # solo para lanzar la siguiente ejecución de este mismo flujo
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: pip install -r backend/requirements.txt
+      - name: Vigilar
+        working-directory: backend
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python -m parley.cli stats-cesta --budget 19200
+      - name: Lanzar la siguiente
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sleep 60   # si algo falla al arrancar, no se relanza sin parar
+          gh workflow run stats-cesta.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"

@@ -4,6 +4,7 @@
   python -m parley.cli backfill    # carga histórica incremental (diaria, con límite de tiempo)
   python -m parley.cli push-test   # envía una notificación de prueba
   python -m parley.cli check       # comprueba las fuentes sin tocar la base de datos
+  python -m parley.cli stats-cesta # vigila las cestas del parlay de Stats IA durante --budget segundos
   python -m parley.cli doctor      # comprueba el despliegue real: Supabase, seguridad y claves
 """
 from __future__ import annotations
@@ -14,7 +15,7 @@ import sys
 import time
 from datetime import datetime, timedelta, timezone
 
-from . import collect, db, espn, kalshi, mlb, settle
+from . import collect, db, espn, kalshi, mlb, settle, stats_cesta
 from .leagues import LEAGUES
 from .settings import config
 from .status import report, tracked
@@ -218,11 +219,12 @@ def check() -> None:
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     p = argparse.ArgumentParser(prog="parley")
-    p.add_argument("task", choices=["cycle", "backfill", "validate", "push-test", "check", "doctor"])
+    p.add_argument("task", choices=["cycle", "backfill", "validate", "push-test", "check", "doctor", "stats-cesta"])
     p.add_argument("--budget", type=int, default=1500, help="segundos máximos para backfill/validate")
     a = p.parse_args()
     {"cycle": cycle, "backfill": lambda: backfill(a.budget), "validate": lambda: validate(budget_s=a.budget),
-     "push-test": push_test, "check": check, "doctor": doctor}[a.task]()
+     "push-test": push_test, "check": check, "doctor": doctor,
+     "stats-cesta": lambda: stats_cesta.watch(a.budget / 60)}[a.task]()
 
 
 if __name__ == "__main__":
