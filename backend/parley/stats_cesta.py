@@ -1,13 +1,12 @@
 """Vigila las cestas del parlay de Stats IA (la otra app) y avisa al teléfono aunque esté cerrada.
 
 Vive aquí porque esta base de datos y las claves de avisos ya son de este repositorio: así no se copian a otro.
-Lee los análisis públicos de Stats IA (rama data) y compara cada jugada con lo último que se avisó. No calcula probabilidades.
+Lee los análisis de Stats IA con una clave que solo permite leer y compara cada jugada con lo último que se avisó. No calcula probabilidades.
 """
 from __future__ import annotations
 
 import json
 import logging
-import os
 import time
 from datetime import date, datetime, timedelta, timezone
 
@@ -17,7 +16,7 @@ from .push import vapid_subject
 from .settings import env
 
 log = logging.getLogger(__name__)
-REPO = "Raulangel21614-tech/stats-ia"
+URL = "https://stats-ia.stats-ia-venta.workers.dev/motor"
 FILES = ("today", "players", "live", "history", "doubts")
 STALE_MIN = 20   # con el análisis más viejo que esto no se afirma nada de antes del partido
 FINAL_MIN = 30   # revisión final: minutos antes de empezar
@@ -31,24 +30,18 @@ def _when(iso: str) -> datetime:
 
 
 def fetch(cache: dict) -> dict:
-    """Por número de versión y no por nombre: la dirección normal de GitHub puede servir copias de hace 5 minutos."""
-    headers = {"Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}"} if os.environ.get("GITHUB_TOKEN") else {}
-    r = session().get(f"https://api.github.com/repos/{REPO}/commits/data", headers=headers, timeout=20)
+    """Todas las piezas llegan juntas y del mismo análisis; si no hay uno nuevo (304) se sigue con el que ya se tenía."""
+    r = session().get(URL, params={"tengo": cache.get("sha", "")}, headers={"Authorization": f"Bearer {env('STATS_READ_KEY')}"}, timeout=30)
+    if r.status_code == 304:
+        return cache
     if r.status_code >= 400:
-        raise SourceError(f"api.github.com: HTTP {r.status_code}")
-    sha = r.json()["sha"]
-    if cache.get("sha") != sha:
-        new = {"sha": sha}
-        for f in FILES:
-            r = session().get(f"https://raw.githubusercontent.com/{REPO}/{sha}/{f}.json", timeout=30)
-            if r.status_code == 404 and f == "doubts":  # solo acelera el aviso de baja: sin él todo sigue igual
-                new[f] = {}
-                continue
-            if r.status_code >= 400:
-                raise SourceError(f"{f}.json: HTTP {r.status_code}")
-            new[f] = r.json()
-        cache.clear()
-        cache.update(new)
+        raise SourceError(f"Stats IA: HTTP {r.status_code}")
+    d = r.json()
+    new = {"sha": d["version"], "doubts": {}, **{k: json.loads(v) for k, v in d["files"].items()}}  # doubts solo acelera el aviso de baja: sin él todo sigue igual
+    if missing := [f for f in FILES if f not in new]:
+        raise SourceError(f"Stats IA: falta {missing[0]}")
+    cache.clear()
+    cache.update(new)
     return cache
 
 

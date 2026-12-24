@@ -152,3 +152,19 @@ def test_si_el_aviso_no_sale_se_reintenta(monkeypatch, ok):
 def test_unas_claves_danadas_no_paran_la_vigilancia(monkeypatch, p256dh, auth):
     monkeypatch.setenv("VAPID_PRIVATE_KEY", "A" * 42 + "E")
     assert sc._push({"endpoint": "https://127.0.0.1:9/x", "p256dh": p256dh, "auth": auth}, "a", ["b"]) is False
+
+
+def test_fetch_whole_analysis_or_previous(monkeypatch):
+    import json
+    from types import SimpleNamespace as R
+    monkeypatch.setenv("STATS_READ_KEY", "k")
+    files = {f: json.dumps({"n": f}) for f in sc.FILES if f != "doubts"}
+    ans = [R(status_code=200, json=lambda: {"version": "a", "files": files}), R(status_code=304), R(status_code=200, json=lambda: {"version": "b", "files": {"today": "{}"}}), R(status_code=401)]
+    monkeypatch.setattr(sc, "session", lambda: R(get=lambda *a, **k: ans.pop(0)))
+    cache = {}
+    assert sc.fetch(cache)["today"] == {"n": "today"} and cache["sha"] == "a" and cache["doubts"] == {}
+    assert sc.fetch(cache)["sha"] == "a"
+    for _ in range(2):  # incompleto o sin permiso: se conserva entero el anterior
+        with pytest.raises(sc.SourceError):
+            sc.fetch(cache)
+        assert cache["sha"] == "a" and cache["players"] == {"n": "players"}

@@ -39,7 +39,7 @@ jobs:
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
           VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
-          GITHUB_TOKEN: ${{ github.token }}
+          STATS_READ_KEY: ${{ secrets.STATS_READ_KEY }}
         run: python -m parley.cli stats-cesta --budget 19200
       - name: Lanzar la siguiente
         if: ${{ !cancelled() }}
