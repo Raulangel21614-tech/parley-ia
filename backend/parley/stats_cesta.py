@@ -18,11 +18,11 @@ from .settings import env
 
 log = logging.getLogger(__name__)
 REPO = "Raulangel21614-tech/stats-ia"
-FILES = ("today", "players", "live", "history")
+FILES = ("today", "players", "live", "history", "doubts")
 STALE_MIN = 20   # con el análisis más viejo que esto no se afirma nada de antes del partido
 FINAL_MIN = 30   # revisión final: minutos antes de empezar
 END = {"won", "lost", "void"}
-TEXT = {"out": "ya no aparece en el análisis: puede ser baja", "pending": "disponibilidad sin confirmar",
+TEXT = {"out!": "baja confirmada en el parte de ESPN", "out": "ya no aparece en el análisis: puede ser baja", "pending": "disponibilidad sin confirmar",
         "down": "su probabilidad ha bajado", "ok": "todo bien, sin cambios importantes"}
 
 
@@ -41,6 +41,9 @@ def fetch(cache: dict) -> dict:
         new = {"sha": sha}
         for f in FILES:
             r = session().get(f"https://raw.githubusercontent.com/{REPO}/{sha}/{f}.json", timeout=30)
+            if r.status_code == 404 and f == "doubts":  # solo acelera el aviso de baja: sin él todo sigue igual
+                new[f] = {}
+                continue
             if r.status_code >= 400:
                 raise SourceError(f"{f}.json: HTTP {r.status_code}")
             new[f] = r.json()
@@ -72,6 +75,9 @@ def pick_state(p: dict, day: str, d: dict, prev: dict, now: datetime) -> dict:
     if d["today"]["day"] != day or now - _when(d["today"]["updated_at"]) > timedelta(minutes=STALE_MIN):
         return {"key": None, "note": "sin análisis reciente para confirmarla", "start": start}
     if not c:
+        # el parte lo da como baja firme (sin "se decide a última hora"): no hace falta esperar a otro análisis
+        if p["player_id"] in (d.get("doubts") or {}).get("out", []):
+            return {"key": "out", "note": TEXT["out!"], "start": start}
         # si falta toda su liga es un fallo de la fuente; y una sola ausencia puede ser un análisis incompleto: se confirma con otro
         if not any(x["league"] == p["league"] for x in d["players"]["players"]):
             return {"key": None, "note": "sin análisis reciente para confirmarla", "start": start}
@@ -101,8 +107,13 @@ def review(row: dict, d: dict, now: datetime) -> tuple[str, list[str], dict]:
         prev = old.get(k) or {}
         s = pick_state(p, day, d, prev, now) if prev.get("key") not in END else {"key": prev["key"], "note": ""}
         cur = {"key": s["key"] or prev.get("key"), **({"miss": s["miss"]} if s.get("miss") else {}), **({"final": True} if prev.get("final") else {})}
+        # otros 5 puntos menos que en el último aviso de bajada: se avisa otra vez aunque el estado sea el mismo
+        dropped = "down" in (s["key"] or "")
+        worse = dropped and s["key"] == prev.get("key") and "told" in prev and s["now"] <= prev["told"] - 0.05 + 1e-9
+        if dropped:
+            cur["told"] = s["now"] if worse or s["key"] != prev.get("key") or "told" not in prev else prev["told"]
         first = not prev.get("key")  # recién elegida: lo que ya se veía en la tarjeta no es novedad
-        if s["key"] and s["key"] != "live" and s["key"] != prev.get("key") and not (first and s["key"] not in END | {"out"}):
+        if s["key"] and s["key"] != "live" and (s["key"] != prev.get("key") or worse) and not (first and s["key"] not in END | {"out"}):
             news.append(f"{p['name']}: {s['note']}")
         if s.get("start") and s["start"] - now <= timedelta(minutes=FINAL_MIN) and not prev.get("final"):
             cur["final"] = True
@@ -139,31 +150,37 @@ def check(cache: dict, now: datetime | None = None) -> dict:
     now = now or datetime.now(timezone.utc)
     rows = db.select("stats_baskets", {"day": f"gte.{date.fromordinal(now.date().toordinal() - 2)}"})
     sent = failed = 0
+    left = False  # queda alguna jugada sin terminar
     if not rows:
-        return {"baskets": 0, "sent": 0, "failed": 0}
+        return {"baskets": 0, "sent": 0, "failed": 0, "open": False}
     d = fetch(cache)
     for row in rows:
         try:
             title, lines, seen = review(row, d, now)
         except (KeyError, TypeError, ValueError, AttributeError) as e:  # una cesta mal formada no deja sin vigilar a las demás
             log.warning("Cesta ilegible: %s", type(e).__name__)
+            left = True
             failed += 1
             continue
+        left |= any(s["key"] not in END for s in seen.values())
         if lines and not _push(row, title, lines):
             failed += 1
             continue  # sin guardar: se reintenta en la siguiente vuelta
         sent += bool(lines)
         if seen != (row.get("seen") or {}):
             db.update("stats_baskets", {"endpoint": f"eq.{row['endpoint']}", "day": f"eq.{row['day']}"}, {"seen": seen})
-    return {"baskets": len(rows), "sent": sent, "failed": failed}
+    return {"baskets": len(rows), "sent": sent, "failed": failed, "open": left or bool(failed)}
 
 
-def watch(minutes: float, every: float = 45) -> None:
+def watch(minutes: float, every: float = 45, idle: float = 300) -> None:
+    """Sin jugadas pendientes consulta cada `idle` segundos: ahorra el 85 % del tráfico; una cesta nueva tarda hasta 5 min en vigilarse."""
     db.delete("stats_baskets", {"day": f"lt.{date.fromordinal(date.today().toordinal() - 3)}"})  # no se guardan más de lo necesario
     end, cache, errors = time.monotonic() + minutes * 60, {}, 0
     while time.monotonic() < end:
+        wait = every
         try:
             r = check(cache)
+            wait = every if r["open"] else idle
             errors = 0
             if r["sent"] or r["failed"]:
                 log.info("Cestas: %s", r)
@@ -172,4 +189,4 @@ def watch(minutes: float, every: float = 45) -> None:
             log.warning("Vigilancia de cestas: %s", e)
             if errors >= 20:
                 raise
-        time.sleep(every)
+        time.sleep(wait)

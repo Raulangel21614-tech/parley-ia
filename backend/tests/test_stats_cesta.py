@@ -65,6 +65,32 @@ def test_baja_necesita_dos_analisis_distintos():
     assert w.turn(gone(3)) == []
 
 
+def test_baja_confirmada_por_el_parte_avisa_al_momento():
+    w = World(); w.turn(data())
+    d = data(); d["players"]["players"].pop(0); d["doubts"] = {"out": ["nba:1"]}
+    assert "baja confirmada" in w.turn(d)[0] and w.turn(d) == []
+
+
+def test_si_sigue_cayendo_otros_cinco_puntos_repite():
+    w = World(); w.turn(data())
+    assert w.turn(data(p=0.74)) and w.turn(data(p=0.70)) == []
+    assert "78% → 69%" in w.turn(data(p=0.69))[0]
+    assert w.turn(data(p=0.66)) == [] and w.turn(data(p=0.64))
+
+
+def test_sin_jugadas_pendientes_consulta_menos(monkeypatch):
+    w = World(); w.row["seen"] = {"nba:1|pra|20": {"key": "won"}}
+    waits, rows, clock = [], [[], [w.row], [World().row]], iter(range(0, 99))
+    monkeypatch.setattr(sc.db, "delete", lambda *a: None)
+    monkeypatch.setattr(sc.db, "update", lambda *a: None)
+    monkeypatch.setattr(sc.db, "select", lambda *a, **k: rows[len(waits)])
+    monkeypatch.setattr(sc, "fetch", lambda c: data(datetime.now(timezone.utc)))
+    monkeypatch.setattr(sc.time, "monotonic", lambda: next(clock))
+    monkeypatch.setattr(sc.time, "sleep", waits.append)
+    sc.watch(3 / 60 + 0.001)
+    assert waits == [300, 300, 45]
+
+
 def test_fuente_caida_o_analisis_viejo_no_inventan_bajas():
     w = World(); w.turn(data())
     d = data(); d["players"]["players"] = []
@@ -111,7 +137,7 @@ def test_si_el_aviso_no_sale_se_reintenta(monkeypatch, ok):
     monkeypatch.setattr(sc, "fetch", lambda c: data(waiting=["Luis"]))
     monkeypatch.setattr(sc, "_push", lambda *a: ok)
     r = sc.check({}, NOW)
-    assert r == {"baskets": 2, "sent": int(ok), "failed": 2 - ok} and len(saved) == ok
+    assert r == {"baskets": 2, "sent": int(ok), "failed": 2 - ok, "open": True} and len(saved) == ok
 
 
 @pytest.mark.parametrize("p256dh, auth", [("x", "x"), ("A" * 87, "A" * 22)])
