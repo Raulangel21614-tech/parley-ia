@@ -69,7 +69,9 @@ def pick_state(p: dict, day: str, d: dict, prev: dict, now: datetime) -> dict:
     c = next((x for x in d["players"]["players"] if x["player_id"] == p["player_id"]), None) if d["today"]["day"] == day else None
     start = _when((c or p)["start_time"])
     if start <= now:
-        b = d["live"].get("box", {}).get(p["player_id"]) if now - start < timedelta(hours=5) else None
+        night = d["live"].get("prev") or {}  # partidos de anoche, pasada la medianoche
+        box = night["box"] if night.get("day") == day else d["live"].get("box", {}) if d["today"]["day"] == day else {}
+        b = box.get(p["player_id"]) if now - start < timedelta(hours=5) else None
         v = (b or {}).get("v", {}).get(stat)
         return {"key": "live", "note": "en juego"} if v is None else score(v, b["state"] == "post")
     if d["today"]["day"] != day or now - _when(d["today"]["updated_at"]) > timedelta(minutes=STALE_MIN):

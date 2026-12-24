@@ -121,6 +121,14 @@ def test_resultados_y_resumen():
     assert w.turn(d, t) == []
 
 
+def test_pasada_la_medianoche_sigue_el_partido_de_anoche():
+    t = datetime(2026, 12, 24, 5, 5, tzinfo=timezone.utc)
+    w = World({**pick(), "start_time": "2026-12-24T03:30Z"}); d = data(t)
+    d["today"]["day"] = "2026-12-24"
+    d["live"] = {"box": {"nba:1": {"state": "in", "v": {"pra": 2}}}, "prev": {"day": "2026-12-23", "box": {"nba:1": {"state": "in", "v": {"pra": 22}}}}}
+    assert w.turn(d, t) == ["Ana Uno: cumplida: 22 de 20", "Parlay terminado: 1 de 1 cumplidas"]
+
+
 def test_anulada():
     w = World(); w.turn(data())
     d = data(); d["history"]["items"] = [{"key": "2026-12-23|nba:1|pra", "status": "void", "actual": None}]
