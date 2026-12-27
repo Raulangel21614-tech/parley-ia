@@ -31,13 +31,13 @@ def _when(iso: str) -> datetime:
 
 def fetch(cache: dict) -> dict:
     """Todas las piezas llegan juntas y del mismo análisis; si no hay uno nuevo (304) se sigue con el que ya se tenía."""
-    r = session().get(URL, params={"tengo": cache.get("sha", "")}, headers={"Authorization": f"Bearer {env('STATS_READ_KEY')}"}, timeout=30)
+    r = session().get(URL, params={"tengo": cache.get("sha", ""), "crudo": 1}, headers={"Authorization": f"Bearer {env('STATS_READ_KEY')}"}, timeout=30)
     if r.status_code == 304:
         return cache
     if r.status_code >= 400:
         raise SourceError(f"Stats IA: HTTP {r.status_code}")
     d = r.json()
-    new = {"sha": d["version"], "doubts": {}, **{k: json.loads(v) for k, v in d["files"].items()}}  # doubts solo acelera el aviso de baja: sin él todo sigue igual
+    new = {"sha": d["version"], "doubts": {}, **d["files"]}  # doubts solo acelera el aviso de baja: sin él todo sigue igual
     if missing := [f for f in FILES if f not in new]:
         raise SourceError(f"Stats IA: falta {missing[0]}")
     cache.clear()

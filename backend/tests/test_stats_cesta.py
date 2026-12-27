@@ -155,11 +155,10 @@ def test_unas_claves_danadas_no_paran_la_vigilancia(monkeypatch, p256dh, auth):
 
 
 def test_fetch_whole_analysis_or_previous(monkeypatch):
-    import json
     from types import SimpleNamespace as R
     monkeypatch.setenv("STATS_READ_KEY", "k")
-    files = {f: json.dumps({"n": f}) for f in sc.FILES if f != "doubts"}
-    ans = [R(status_code=200, json=lambda: {"version": "a", "files": files}), R(status_code=304), R(status_code=200, json=lambda: {"version": "b", "files": {"today": "{}"}}), R(status_code=401)]
+    files = {f: {"n": f} for f in sc.FILES if f != "doubts"}
+    ans = [R(status_code=200, json=lambda: {"version": "a", "files": files}), R(status_code=304), R(status_code=200, json=lambda: {"version": "b", "files": {"today": {}}}), R(status_code=401)]
     monkeypatch.setattr(sc, "session", lambda: R(get=lambda *a, **k: ans.pop(0)))
     cache = {}
     assert sc.fetch(cache)["today"] == {"n": "today"} and cache["sha"] == "a" and cache["doubts"] == {}
